@@ -93,7 +93,7 @@ partial class Apex {
     string RunSummary(){
         if(frames<600)return "Still collecting data. Drive above 35 km/h for "+(600-frames)+" more readings.";
         var plan=Generate().cards.Where(c=>!String.IsNullOrEmpty(c.to)).ToList();
-        if(plan.Count==0)return "Keep your current settings. No specific adjustment has enough support yet.";
+        if(plan.Count==0)return "Cause unresolved. Report where grip breaks, then repeat the same turn or acceleration test.";
         return "Settings to test one at a time in FH6\r\n"+String.Join("\r\n",plan.Select(c=>c.setting+"   "+c.from+" → "+c.to+"   "+c.reason));
     }
     partial class Scope {

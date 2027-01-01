@@ -390,7 +390,7 @@ function update(d){
  }
  markRows=marks;marks();if(d.init||d.finished)showReports()
  for(const text of d.comparison||[]){const node=document.createElement('div');node.textContent=text;$('comparison').append(node)}
- $('caption').textContent=actionable?(review?'Try one change in FH6. Tick it when done.':'Finish the test to save changes.'):show?'No setting has enough evidence for a change.':'Drive above 35 km/h. Include braking, corners and acceleration.'
+ $('caption').textContent=actionable?(review?'Try one change in FH6. Tick it when done.':'Finish the test to save changes.'):show?'Still sliding? Report when it happens, then repeat that corner twice. For straight-line wheelspin, enter your ratios and repeat two pulls in the same gear.':'Drive above 35 km/h. Include braking, corners and acceleration.'
  if(show){
   const tire=all.some(c=>c.field<=1)
   if(tire)note('Tire slip or heat was high. This does not tell us whether to raise or lower the pressure.')

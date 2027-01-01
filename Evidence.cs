@@ -50,7 +50,8 @@ partial class Apex {
             if(locks[i]||p.passes<2||p.hits<3||p.samples<5||p.hits<.35*p.samples)continue;
             double old,lower;
             if(!double.TryParse(targets[i],System.Globalization.NumberStyles.Float,inv,out old)||old<=.1)continue;
-            double trial=Math.Round(old*.97,2);
+            double fractionSpinning=(double)p.hits/p.samples;
+            double trial=Math.Round(old*(1-.03*fractionSpinning),2);
             if(trial>=old||trial<.1)continue;
             if(i<12&&double.TryParse(targets[i+1],System.Globalization.NumberStyles.Float,inv,out lower)&&trial<=lower)continue;
             if(comparison!=null&&comparison.chosen.Contains(i))continue;

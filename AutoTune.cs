@@ -47,9 +47,9 @@ partial class Apex {
     }
     Proposal Generate(){
         var result=new Proposal{values=(string[])targets.Clone()};
-        if(frames<600)return result;
+        if(frames<600 && !incidents.Values.Any(item=>item.count-item.abrupt>=2 && item.seconds>=.45) && GearTrial(evidence)==null)return result;
         var choices=new Dictionary<int,Finding>();
-        foreach(var f in current.Values)if(!choices.ContainsKey(f.Field))choices.Add(f.Field,f);
+        foreach(var f in current.Values)if(frames>=600 && !choices.ContainsKey(f.Field))choices.Add(f.Field,f);
         foreach(var item in incidents.Values.OrderByDescending(x=>x.seconds)){
             if(item.field<0||item.count-item.abrupt<2||item.seconds<.45||driftMode||item.abrupt*2>item.count||item.title.Contains("wheelspin"))continue;
             int k=item.field;
@@ -68,12 +68,12 @@ partial class Apex {
             result.cards.Add(new Card{field=i,title=f.Name,setting=fields[i],why=f.Evidence,from=old??"—",to=next,
                 change=f.Action,reason=Explain(i),priority=(next==""?20:0)+(i==31?0:i==22||i==23?1:i>=32?2:i>=18?3:5)});
         }
-        if(result.changes==0){
+        {
             var gear=GearTrial(evidence);
             if(gear!=null){result.cards.Add(gear);result.values[gear.field]=gear.to;result.changes++;}
         }
         result.cards=result.cards.OrderBy(c=>c.priority).ToList();
-        if(result.cards.Count==0)result.notes.Add("No clear change for the available controls. Keep the current setup.");
+        if(result.cards.Count==0)result.notes.Add("Cause unresolved. Repeat the same corner twice and report when grip breaks. For straight-line wheelspin, enter your ratios and repeat two pulls in the affected gear.");
         foreach(var item in incidents.Values.OrderByDescending(x=>x.seconds).Take(5)){
             if(item.abrupt>0)result.notes.Add(item.title+" followed a sharp input "+item.abrupt+" time(s). Repeat with smoother inputs before adjusting.");
             if(item.field<0)result.notes.Add(item.title+" for "+item.seconds.ToString("0.0")+" s. "+(item.title.StartsWith("Four")?"Try less entry speed before changing balance.":"Compare a clean run on dry pavement."));
