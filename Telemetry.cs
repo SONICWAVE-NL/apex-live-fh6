@@ -14,12 +14,12 @@ partial class Apex {
     string[] targets;
     static readonly string[] fields=("Front PSI|Rear PSI|Final drive|Gear 1|Gear 2|Gear 3|Gear 4|Gear 5|Gear 6|Gear 7|Gear 8|Gear 9|Gear 10|Front camber °|Rear camber °|Front toe °|Rear toe °|Caster °|Front anti-roll|Rear anti-roll|Front spring|Rear spring|Front height|Rear height|Front rebound|Rear rebound|Front bump|Rear bump|Front downforce|Rear downforce|Brake balance %|Brake pressure %|Front accel %|Front decel %|Rear accel %|Rear decel %|Rear split %").Split('|');
     string[] LoadTargets(){
-        heightStep="";string[] t=new string[fields.Length];
+        driftMode=false;locks=new bool[37];heightStep="";string[] t=new string[fields.Length];
         if(folder!=""&&Directory.Exists(folder))try{
             string file=Directory.GetFiles(folder,"Settings *.txt").OrderByDescending(x=>x).FirstOrDefault();
             if(file!=null)foreach(string row in File.ReadAllLines(file)){
                 string[] s=row.Split('=');
-                if(s.Length==2&&s[0]=="Height step")heightStep=s[1];int i=Array.IndexOf(fields,s[0]);
+                if(s.Length==2&&s[0]=="Lock mask"&&s[1].Length==37)locks=s[1].Select(x=>x=='1').ToArray();if(s.Length==2&&s[0]=="Drift")driftMode=s[1]=="True";if(s.Length==2&&s[0]=="Height step")heightStep=s[1];int i=Array.IndexOf(fields,s[0]);
                 double parsed;if(i>=0&&s.Length==2&&double.TryParse(s[1],NumberStyles.Float,CultureInfo.InvariantCulture,out parsed)&&!double.IsNaN(parsed)&&!double.IsInfinity(parsed))t[i]=s[1];
             }
         }catch(Exception e){Problem(e);}
@@ -239,7 +239,7 @@ partial class Apex {
             Put(p,268+4*i,205-i*8);Put(p,100+4*i,122+i);
             Put(p,180+4*i,1.22f-i*.24f);Put(p,164+4*i,.91f-i*.19f);
         }
-        Reset();for(int i=0;i<610;i++)Read(p);
+        Reset();for(int i=0;i<610;i++){BitConverter.GetBytes(i*16).CopyTo(p,4);Read(p);}
         File.WriteAllText(Path.Combine(folder,"Settings 1.txt"),"Front PSI=28\r\nRear PSI=29\r\nGear 1=");
         targets=LoadTargets();
         if(targets[0]!="28"||targets[1]!="29"||targets[3]!=null||step!=2)throw new Exception("Test failed");
@@ -251,6 +251,7 @@ partial class Apex {
         Read(new byte[324]);if(!paused)throw new Exception("Pause failed");live=null;using(var view=new Scope(this))using(var img=new Bitmap(1100,780)){view.DrawToBitmap(img,new Rectangle(0,0,1100,780));img.Save("preview-waiting.png");}
     }
 }
+
 
 
 

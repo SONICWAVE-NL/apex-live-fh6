@@ -12,15 +12,24 @@ nav{position:sticky;top:0;background:#0c121b;z-index:2}nav button{flex:1;backgro
 p{margin:9px 0;color:#b9c9dc;line-height:1.45;font-size:13px}#changes{color:var(--gold);font-weight:650}.change{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #334455}.change span{white-space:nowrap}
 progress{width:100%;height:8px;accent-color:var(--lime)}footer{margin-top:13px;gap:9px;position:sticky;bottom:0;background:#0c121b;padding:9px 0;z-index:2}#feedback{color:var(--blue);min-height:20px}#inc{width:100px}#use{width:100%;color:var(--gold)}.test{max-height:300px;overflow:auto}#state{color:var(--lime)}#modes{font-weight:600}#finish{margin-left:auto}#bar{height:4px;background:var(--lime);width:45px;margin-bottom:12px}#extra label{display:flex;align-items:center;gap:10px;margin-top:12px}
 @media(max-width:750px){.grid{grid-template-columns:1fr}.control{gap:7px}nav button{font-size:12px}main{padding:8px}#finish{margin-left:0}}
+
+.control{grid-template-columns:minmax(105px,1fr) minmax(70px,1.3fr) 90px 49px}
+.lock{font-size:11px;padding:8px 2px;color:#a6bad1}.lock.on{background:#ffc34f;color:#121923}
+.fix{border-left:3px solid #ffc34f;padding:9px 10px;background:#111b28;margin:10px 0}
+.fix strong{color:white;display:block;margin:5px 0}
+.fix p{margin:5px 0}.fix button{font-size:12px;width:100%;margin-top:5px}
+.grid{grid-template-columns:minmax(0,1.65fr) minmax(325px,1fr)}
+#grip{color:#66d4f6}.test{max-height:335px}
+@media(max-width:870px){.grid{grid-template-columns:1fr}}
 </style>
 <main>
 <nav id="tabs"></nav>
-<div class="row"><h1 id="category">Setup</h1><span id="modes">ROAD GRIP &nbsp; / &nbsp; <b id="state">Waiting</b></span></div>
+<div class="row"><h1 id="category">Setup</h1><span id="modes"><select id="discipline" aria-label="Test mode"><option>Road grip</option><option>Drift practice</option></select> &nbsp; / &nbsp; <b id="state">Waiting</b></span></div>
 <div class="grid">
 <section><div id="bar"></div><small>CURRENT SETUP &nbsp; / &nbsp; ENTER YOUR FH6 VALUES</small>
 <div id="controls"></div><div id="extra"></div><p id="hint"></p>
-<p>Leave locked or unknown values blank. Slider ranges are guides. Type exact values using your in-game units.</p></section>
-<aside><h2>Automatic tune</h2><p id="samples"></p><progress id="progress" max="600" value="0"></progress>
+<p>Lock a setting to exclude it from the next test. Leave unknown values blank. Slider ranges are guides. Type exact values using your in-game units.</p></section>
+<aside><h2>Recommended tune</h2><p id="grip"></p><p id="samples"></p><progress id="progress" max="600" value="0"></progress>
 <div class="test"><div id="changes"></div><div id="notes"></div></div>
 <button id="use" disabled>Copy suggested tune to draft</button>
 <p>Suggestions use the saved setup. Transfer changes to FH6 manually before retesting.</p></aside>
@@ -33,7 +42,7 @@ const $=id=>document.getElementById(id),host=window.chrome.webview,send=x=>host.
 const sections=['Tires','Gearing','Alignment','Anti-roll bars','Springs','Damping','Aero','Brakes','Differential']
 const bounds=[0,2,13,18,20,24,28,30,32,37]
 const hints=['Pressure is saved in PSI. Switch units to enter bar.','Enter the final drive and only the gears fitted to your transmission.','Use negative numbers for negative camber and toe. Angles are in degrees.','Front and rear roll stiffness affect cornering balance.','Use your game units. Optional height step converts click recommendations into values.','Enter rebound first and then bump.','Enter front and rear downforce in your game units.','Balance and pressure are percentages.','Only the differentials fitted to this drivetrain are shown.']
-let data,values=[],inc='',category=0,bar=false,dirty=false
+let locks=Array(37).fill(false),data,values=[],inc='',category=0,bar=false,dirty=false
 function limits(i){
  if(i<2)return bar?[.7,4,.01]:[10,55,.1]
  if(i<13)return [.1,7,.01]
@@ -46,10 +55,12 @@ function limits(i){
  if(i<30)return [0,1000,1]
  return [0,i===31?200:100,1]
 }
+function options(){return {locks:JSON.stringify(locks),drift:String($('discipline').selectedIndex===1)}}
+$('discipline').onchange=changed
 function changed(){
  dirty=true
  $('feedback').textContent='Draft saved locally. Save & start test to record a new baseline.'
- send({cmd:'draft',values:JSON.stringify(values),inc})
+ send({cmd:'draft',values:JSON.stringify(values),inc,...options()})
 }
 function row(i){
  if(i>=32&&data.drive!=='AWD'&&(i===36||(data.drive==='RWD'?i<34:i>=34)))return
@@ -71,7 +82,12 @@ function row(i){
  }
  slider.oninput=()=>{input.value=slider.value;edit()}
  input.oninput=()=>{slider.value=input.value||min;edit()}
- div.append(label,slider,input);$('controls').append(div)
+ const lock=document.createElement('button')
+ lock.className='lock'+(locks[i]?' on':'')
+ lock.textContent=locks[i]?'Locked':'Lock'
+ lock.title='Exclude this setting from the next automatic tune'
+ lock.onclick=()=>{locks[i]=!locks[i];changed();draw()}
+ div.append(label,slider,input,lock);$('controls').append(div)
 }
 function draw(){
  $('category').textContent=sections[category]
@@ -95,10 +111,13 @@ function update(d){
   const draft=d.draft?JSON.parse(d.draft):null
   values=draft?JSON.parse(draft.values):d.values.slice()
   inc=draft?draft.inc:d.increment||''
+  locks=draft&&draft.locks?JSON.parse(draft.locks):(d.locks||Array(37).fill(false)).slice()
+  $('discipline').selectedIndex=(draft?draft.drift==='true':d.drift)?1:0
   dirty=!!draft
   if(dirty)$('feedback').textContent='Restored your unsaved edits. The test still uses the saved setup.'
   draw()
  }
+ $('grip').textContent=d.finished?'Test complete • review one change at a time':d.grip||'Waiting for motion'
  const saved=d.values.some(x=>x!=null),ready=d.frames>=600&&saved
  $('state').textContent=!saved?'ENTER SETTINGS':d.finished?'TEST FINISHED':ready?'TUNE READY':'TESTING'
  $('samples').textContent=!saved?'Save your settings before driving.':d.frames+' samples  /  '+(ready?'Road test':'600 required above 35 km/h')
@@ -107,7 +126,25 @@ function update(d){
  $('finish').textContent=d.finished?'Test finished':'Finish test'
  $('changes').replaceChildren();$('notes').replaceChildren()
  if(ready){
-  d.proposal.values.forEach((v,i)=>{
+  if(d.proposal.cards)d.proposal.cards.forEach((c,j)=>{
+   const card=document.createElement('div')
+   card.className='fix'
+   const add=(tag,text)=>{let el=document.createElement(tag);el.textContent=text;card.append(el);return el}
+   add('small',(j===0?'FIRST CHECK':'CHECK '+(j+1))+'    /    '+c.why)
+   add('strong',c.title)
+   add('div',c.setting+'    '+c.from+' → '+(c.to?c.to+'   ('+c.change+')':c.change))
+   add('p',c.reason)
+   if(c.to&&d.finished){
+    add('button','Use this change in draft').onclick=()=>{
+      if(locks[c.field])return
+      values[c.field]=c.to
+      category=bounds.findIndex((v,i)=>c.field>=v&&c.field<bounds[i+1])
+      changed();draw();scrollTo(0,0)
+    }
+   }
+   $('changes').append(card)
+  })
+  else d.proposal.values.forEach((v,i)=>{
    if(v===d.values[i])return
    let div=document.createElement('div'),num=document.createElement('span')
    div.className='change';num.textContent=d.values[i]+' → '+v
@@ -118,13 +155,13 @@ function update(d){
  $('use').disabled=!ready||!d.proposal.changes||!d.finished
  if(ready&&!d.finished&&!dirty)$('feedback').textContent='The proposed tune updates as you drive. Finish test to freeze your results.'
 }
-$('save').onclick=()=>{if(data)send({cmd:'save',values:JSON.stringify(values),inc})}
+$('save').onclick=()=>{if(data)send({cmd:'save',values:JSON.stringify(values),inc,...options()})}
 $('discard').onclick=()=>{if(!dirty||confirm('Discard edits and load the saved setup?')){send({cmd:'discard'});$('feedback').textContent='Saved setup restored.'}}
 $('garage').onclick=()=>send('garage')
 $('finish').onclick=()=>{send('finish');$('feedback').textContent='Test finished. Compare your results and copy any changes into a draft.'}
 $('use').onclick=()=>{
  if(dirty&&!confirm('Replace the current draft with the generated tune?'))return
- values=data.proposal.values.slice();inc=data.increment||'';changed()
+ values=data.proposal.values.map((v,i)=>locks[i]?values[i]:v);inc=data.increment||'';changed()
  category=bounds.findIndex((v,i)=>values.some((x,j)=>j>=v&&j<bounds[i+1]&&x!==data.values[j]))
  if(category<0)category=0
  draw();$('feedback').textContent='Proposed tune copied. Match these changes in FH6, then save and start another test.'

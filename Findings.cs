@@ -26,16 +26,16 @@ partial class Apex {
     void FlushTrace(){
         if(trace.Length==0||run=="")return;
         string path=Path.ChangeExtension(run,"csv");
-        if(!File.Exists(path))File.WriteAllText(path,"packet_ms,kmh,rpm,gear,throttle,brake,steer,lateral_ms2,travel_fl,travel_fr,travel_rl,travel_rr,slip_fl,slip_fr,slip_rl,slip_rr,tempC_fl,tempC_fr,tempC_rl,tempC_rr\r\n");
+        if(!File.Exists(path))File.WriteAllText(path,"packet_ms,kmh,rpm,gear,throttle,brake,steer,lateral_ms2,travel_fl,travel_fr,travel_rl,travel_rr,slip_fl,slip_fr,slip_rl,slip_rr,tempC_fl,tempC_fr,tempC_rl,tempC_rr,slipAngleFL,slipAngleFR,slipAngleRL,slipAngleRR,ratioFL,ratioFR,ratioRL,ratioRR,yawRate,grip\r\n");
         File.AppendAllText(path,trace.ToString());trace.Clear();
     }
-    void Collect(byte[] p,int drive){
+    void Collect(byte[] p,int drive,bool clean){
         if(frames%6==0){
             trace.AppendFormat(CultureInfo.InvariantCulture,"{0},{1:F1},{2:F0},{3},{4},{5},{6},{7:F2}",BitConverter.ToUInt32(p,4),F(p,256)*3.6,F(p,16),p[319],p[315],p[316],(sbyte)p[320],F(p,20));
             foreach(int start in new[]{68,180,268})for(int i=0;i<4;i++){
                 double v=F(p,start+i*4);trace.AppendFormat(CultureInfo.InvariantCulture,",{0:F3}",start==268?(v-32)/1.8:v);
             }
-            trace.AppendLine();
+            foreach(int k in new[]{164,168,172,176,84,88,92,96,48})trace.AppendFormat(inv,",{0:F3}",F(p,k));trace.Append(",").AppendLine(grip);
         }
         for(int i=0;i<4;i++){
             int j=i*4;
@@ -43,11 +43,11 @@ partial class Apex {
             if(Math.Abs(F(p,180+j))>=1.1)sliding[i]++;
             if(F(p,68+j)>.985)bottom[i]++;
         }
-        if(p[316]>150&&p[318]==0){
+        if(clean&&p[316]>150&&p[318]==0){
             braking++;
             for(int i=0;i<4;i++)if(Math.Abs(F(p,100+4*i))<2){lockup++;break;}
         }
-        if(drive!=1&&p[315]>190&&p[316]<10){
+        if(clean&&drive!=1&&p[315]>190&&p[316]<10){
             frontPower++;if(Pair(p,84)>1.1)frontSpin++;
         }
         if(frames%30==0)Evaluate();
@@ -103,7 +103,7 @@ partial class Apex {
             text+=f.Name+"  "+f.Evidence+"  "+fields[f.Field]+"  "+(v??"unknown")+"  "+f.Action+(next==""?"":"  -> "+next)+"\r\n";
         }
         for(int i=0;i<4;i++)text+=new[]{"FL","FR","RL","RR"}[i]+"   High travel "+P(bottom[i],frames)+"   Hot "+P(hot[i],frames)+"   High slip "+P(sliding[i],frames)+"\r\n";
-        return text+"\r\nSettings entered at run start\r\n"+baseline;
+        return text+"\r\nGrip events\r\n"+EpisodeReport()+"\r\nSettings entered at run start\r\n"+baseline;
     }
     partial class Scope {
         int offset,seen=-1;
@@ -142,7 +142,7 @@ partial class Apex {
             Box(24,636,5,75,a.current.Count>0?amber:cyan);
             Txt("6   LOG",41,645,15,cyan);
             Txt(a.current.Count+" active",41,675,15,white);
-            if(a.events.Count==0){
+            if(!a.paused&&!a.finished&&a.live!=null&&a.grip!="Waiting for motion"){Txt(a.grip,160,642,19,a.active!=""?amber:a.grip=="Stable"?lime:cyan);Txt(a.events.Count==0?"Monitoring grip   /   5 Tune for recommendations":a.events.Last(),160,676,14,muted);}else if(a.events.Count==0){
                 Txt(a.frames<600?"Collecting road data   •   "+a.frames+" / 600 moving samples above 35 km/h":"No issues above the current thresholds.",160,646,17,white);
                 Txt("Click here for the issue history. Press 5 for tuning settings.",160,676,15,muted);
             }else for(int i=0;i<2&&i<a.events.Count;i++){
@@ -152,4 +152,5 @@ partial class Apex {
         }
     }
 }
+
 

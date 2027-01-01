@@ -13,32 +13,45 @@ partial class Apex {
     class Proposal {
         public string[] values;
         public List<string> notes=new List<string>();
-        public int changes;
+        public int changes;public List<Card> cards=new List<Card>();
     }
     Proposal Generate(){
         var result=new Proposal{values=(string[])targets.Clone()};
         if(frames<600)return result;
-        foreach(var f in current.Values){
+        var choices=new Dictionary<int,Finding>();
+        foreach(var f in current.Values)if(!choices.ContainsKey(f.Field))choices.Add(f.Field,f);
+        foreach(var item in incidents.Values.OrderByDescending(x=>x.seconds)){
+            if(item.field<0||item.count-item.abrupt<2||item.seconds<.45||driftMode)continue;
+            int k=item.field;
+            choices[k]=new Finding{Name=item.title,Field=k,Action=k==18||k==19?"-0.5":"-3 points",Evidence=item.count+" events, "+item.seconds.ToString("0.0")+" s"};
+        }
+        foreach(var f in choices.Values){
             int i=f.Field;
+            if(locks[i]||driftMode&&i!=22&&i!=23&&i!=31)continue;
             string old=targets[i], next=Proposed(i,old,f.Action);
             double h,delta;
             if((i==22||i==23)&&double.TryParse(old,NumberStyles.Float,inv,out h)&&double.TryParse(heightStep,NumberStyles.Float,inv,out delta)&&delta>0)
                 next=(h+2*delta).ToString("0.####",inv);
-            string why=f.Name+"  "+f.Evidence+"  /  "+fields[i];
-            if(next==""||next==old){result.notes.Add(why+"  ·  "+f.Action+" (manual review)");continue;}
-            if((i==18||i==19)&&double.Parse(old,inv)<1){result.notes.Add(why+"  ·  check slider minimum");continue;}
-            result.values[i]=next;
-            result.changes++;
-            result.notes.Add(why+"  "+old+" → "+next);
+            if((i==18||i==19)&&next!=""&&double.Parse(old,inv)<1)next="";
+            if(next==old)next="";
+            if(next!=""){result.values[i]=next;result.changes++;}
+            result.cards.Add(new Card{field=i,title=f.Name,setting=fields[i],why=f.Evidence,from=old??"—",to=next,
+                change=f.Action,reason=Explain(i),priority=(next==""?20:0)+(i==31?0:i==22||i==23?1:i>=32?2:i>=18?3:5)});
         }
-        if(current.Count==0)result.notes.Add("No active thresholds crossed. Keep this setup for now.");
+        result.cards=result.cards.OrderBy(c=>c.priority).ToList();
+        if(result.cards.Count==0)result.notes.Add("No clear change for the available controls. Keep the current setup.");
+        foreach(var item in incidents.Values.OrderByDescending(x=>x.seconds).Take(5)){
+            if(item.abrupt>0)result.notes.Add(item.title+" followed a sharp input "+item.abrupt+" time(s). Repeat with smoother inputs before adjusting.");
+            if(item.field<0)result.notes.Add(item.title+" for "+item.seconds.ToString("0.0")+" s. "+(item.title.StartsWith("Four")?"Try less entry speed before changing balance.":"Compare a clean run on dry pavement."));
+        }
+        if(driftMode)result.notes.Add("Drift practice. Lateral slip and wheelspin are logged without grip corrections.");
         if(corners<180)result.notes.Add("Collect more loaded corners to assess handling balance.");
         if(power<150&&frontPower<150)result.notes.Add("More high-throttle exits needed to assess traction.");
         if(braking<90)result.notes.Add("Braking coverage is limited.");
         return result;
     }
     string SettingsText(string[] vals){
-        return String.Join("\r\n",fields.Select((key,i)=>key+"="+vals[i]))+"\r\nHeight step="+heightStep;
+        return String.Join("\r\n",fields.Select((key,i)=>key+"="+vals[i]))+"\r\nHeight step="+heightStep+"\r\nDrift="+driftMode+"\r\nLock mask="+String.Concat(locks.Select(b=>b?"1":"0"));
     }
     void RecordProposal(){
         if(frames<600||targets==null||!targets.Any(x=>!String.IsNullOrEmpty(x)))return;
@@ -46,7 +59,7 @@ partial class Apex {
         string file=Path.Combine(folder,Path.GetFileName(run).Replace("Test ","AutoTune "));
         WriteSafe(file,model+"\r\n"+id+"\r\n"+Path.GetFileName(run)+"   /   "+frames+" samples\r\n"+
             (finished?"Finished":"Run snapshot")+"   /   Road grip   /   Manual transfer to FH6\r\n"+
-            String.Join("\r\n",r.notes)+"\r\n\r\nProposed settings\r\n"+SettingsText(r.values)+"\r\n\r\nOriginal settings\r\n"+baseline);
+            String.Join("\r\n",r.cards.Select(c=>c.title+" | "+c.why+" | "+c.setting+" "+c.from+" → "+(c.to==""?c.change:c.to)+" | "+c.reason))+"\r\n"+String.Join("\r\n",r.notes)+"\r\n\r\nProposed settings\r\n"+SettingsText(r.values)+"\r\n\r\nOriginal settings\r\n"+baseline);
     }
     static string Number(string raw,int i){
         if(String.IsNullOrWhiteSpace(raw))return null;
@@ -56,15 +69,15 @@ partial class Apex {
             throw new Exception("Check "+(i==37?"height step":fields[i]));
         return n.ToString("0.######",inv);
     }
-    void BeginSetup(string[] values,string stepSize){
+    void BeginSetup(string[] values,string stepSize,bool[] options=null,bool drift=false){
         if(values.Length!=fields.Length)throw new Exception("Incomplete settings");
         var clean=values.Select((x,i)=>Number(x,i)).ToArray();
         if(!clean.Any(x=>x!=null))throw new Exception("Enter at least one current setting.");
         var inc=Number(stepSize,37);
         SaveRun();
-        var previous=heightStep; heightStep=inc;
+        var previous=heightStep;var oldLocks=locks;bool oldDrift=driftMode;if(options!=null&&options.Length==37)locks=options;driftMode=drift;heightStep=inc;
         try{WriteSafe(Path.Combine(folder,"Settings "+Stamp()+".txt"),SettingsText(clean));}
-        catch{heightStep=previous;throw;}
+        catch{heightStep=previous;locks=oldLocks;driftMode=oldDrift;throw;}
         run="";targets=clean;Reset();
     }
     void TestAuto(){
@@ -92,7 +105,7 @@ partial class Apex {
             string draft=Path.Combine(a.folder,"Editor.json");
             calc.CoreWebView2.PostWebMessageAsJson(serializer.Serialize(new{
                 init=init,keys=fields,values=a.targets,increment=a.heightStep,car=a.model,drive=a.id.Split(' ').Last(),
-                frames=a.frames,finished=a.finished,proposal=proposal,
+                frames=a.frames,finished=a.finished,proposal=proposal,locks=a.locks,drift=a.driftMode,grip=a.grip,
                 draft=init&&File.Exists(draft)?File.ReadAllText(draft):null
             }));
         }
@@ -110,10 +123,11 @@ partial class Apex {
             if(input["cmd"]=="draft"){WriteSafe(path,msg);return;}
             if(input["cmd"]=="discard"){WriteSafe(path,"");TuneUpdate(true);return;}
             if(input["cmd"]!="save")return;
-            a.BeginSetup(serializer.Deserialize<string[]>(input["values"]),input["inc"]);
+            a.BeginSetup(serializer.Deserialize<string[]>(input["values"]),input["inc"],serializer.Deserialize<bool[]>(input["locks"]),input["drift"]=="true");
             WriteSafe(path,"");TuneUpdate(true);
             web.PostWebMessageAsString("Saved. Drive above 35 km/h to test this setup.");
         }
     }
 }
+
 
