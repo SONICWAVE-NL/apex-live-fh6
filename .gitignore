@@ -12,3 +12,5 @@ packages/
 *.dll
 
 bridge-check.html
+
+*.track

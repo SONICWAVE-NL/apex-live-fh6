@@ -91,3 +91,11 @@ Active slip imbalance can reduce the relevant anti-roll bar by 0.5. Frequent sli
 Numeric proposals are ordered by control type, starting with braking and suspension travel. An amber card describes the symptom, setting and suggested trial. A tick means you made that change in FH6. Green cards are selected. Lock unavailable controls before starting. Checklists persist locally. Each confirmed set creates a new Settings version and a Checklist report. Comparison percentages describe the recorded runs. Changes in driving style or conditions can also affect them.
 
 The grip detector uses packet timestamps, axle slip, steering, yaw, throttle and braking. It groups sustained events, discounts abrupt inputs and filters likely kerb, water, handbrake and unloaded-suspension events. Corner phase labels are estimates. Drift practice suppresses road-grip balance corrections. Choose the mode before saving the baseline. This tool cannot determine driver intent or guarantee a faster setup.
+
+## 7 Track
+
+The 2D map records the car's X/Z path and plots elevation underneath. Click the path, a marker or the elevation trace to inspect speed, gear, throttle, brakes, tire slip, suspension travel and temperature. Use the wheel to zoom, drag to pan, and select Fit to recenter. Prev alert and Next alert move through incidents in driving order, even on overlapping laps.
+
+Amber means understeer, red means oversteer, cyan means slide or wheelspin and purple marks brake, heat or suspension alerts. Turn numbers are estimated from heading changes along the driven path and continue across laps. A slide can change the estimated path. Alerts mark detection locations, which can be slightly later than onset. Grip analysis starts at 35 km/h. A mark alone does not establish a tuning fault.
+
+A .track file is saved next to each new test in the local Garage. Choose Open track to review it or Current run to resume viewing live data. Recording continues during review until the current run is finished. Reset run saves the current drive and starts a fresh track. Older tests lack the required position samples.

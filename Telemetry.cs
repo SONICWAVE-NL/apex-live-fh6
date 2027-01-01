@@ -41,13 +41,13 @@ partial class Apex {
         Graphics g;
         Color lime=Color.FromArgb(190,249,83), muted=Color.FromArgb(161,179,201), white=Color.White, cyan=Color.FromArgb(102,212,246), amber=Color.FromArgb(255,195,79),red=Color.FromArgb(255,100,107),card=Color.FromArgb(26,35,48);
         public Scope(Apex owner){
-            a=owner;Text="Apex Live    /    1 Wheels    2 Dynamics    3 Run    4 Surface    5 Tune    6 Log    S Edit    T Pin    Esc Close";
+            a=owner;Text="Apex Live    /    1 Wheels    2 Dynamics    3 Run    4 Surface    5 Tune    6 Log    7 Track    S Edit    T Pin    Esc Close";
             DoubleBuffered=true;BackColor=Color.FromArgb(12,18,27);ClientSize=new Size(1100,780);
             MinimumSize=new Size(630,450);StartPosition=FormStartPosition.CenterScreen;
             Rectangle area=Screen.PrimaryScreen.WorkingArea;
             ClientSize=new Size(Math.Min(1100,area.Width-40),Math.Min(780,area.Height-60));
-            Resize+=delegate{PositionCalculator();};KeyDown+=delegate(object sender,KeyEventArgs e){
-                if(e.KeyCode>=Keys.D1&&e.KeyCode<=Keys.D6)SwitchPage(e.KeyValue-49);
+            TrackControls();Resize+=delegate{PositionCalculator();};KeyDown+=delegate(object sender,KeyEventArgs e){
+                if(e.KeyCode>=Keys.D1&&e.KeyCode<=Keys.D7)SwitchPage(e.KeyValue-49);
                 if(e.KeyCode==Keys.S)SwitchPage(4);
                 if(e.KeyCode==Keys.T)TopMost=!TopMost;
                 if(e.KeyCode==Keys.Escape)Close();
@@ -59,15 +59,15 @@ partial class Apex {
                 if(y>=724&&y<=770&&x>=548&&x<1076){
                     if(x<724)a.Reset();else if(x<900)a.Garage();else Calculator();return;
                 }
-                if(y>=636&&y<=711){page=5;offset=0;Invalidate();return;}
+                if(page==6&&y>58){TrackClick(x,y);return;}if(y>=636&&y<=711){page=5;offset=0;Invalidate();return;}
                 if(a.live!=null&&y>=131&&y<166){
                     if(page==4&&x>=710&&x<885)SwitchPage(4);
                     if((page==4||page==5)&&x>=896&&x<=1076)a.Garage();
                     return;
                 }
-                if(y<0||y>58||x<320||x>=1076)return;
-                int hit=(int)((x-320)/108);
-                if(hit<6)SwitchPage(hit);else TopMost=!TopMost;
+                if(y<0||y>58||x<264||x>=1080)return;
+                int hit=(int)((x-264)/102);
+                if(hit<7)SwitchPage(hit);else TopMost=!TopMost;
                 Invalidate();
             };
         }
@@ -173,10 +173,10 @@ partial class Apex {
             float scale=Math.Min(ClientSize.Width/1100f,ClientSize.Height/780f);
             g.TranslateTransform((ClientSize.Width-1100*scale)/2,(ClientSize.Height-780*scale)/2);g.ScaleTransform(scale,scale);
             g.SmoothingMode=SmoothingMode.AntiAlias;
-            Txt("///  APEX     /     TELEMETRY",23,16,20,lime);
-            string[] tabs={"1   Wheels","2   Dynamics","3   Run","4  Surface","5   Tune","6   Log",TopMost?"T   Pinned":"T   Pin"};
-            for(int i=0;i<7;i++){Box(320+108*i,10,103,39,i==page?lime:card);Txt(tabs[i],327+108*i,19,14,i==page?BackColor:white);}
-            ToolsBar();if(a.live==null){
+            Txt("/// APEX  /  TELEMETRY",23,16,18,lime);
+            string[] tabs={"1   Wheels","2   Dynamics","3   Run","4  Surface","5   Tune","6   Log","7   Track",TopMost?"T   Pinned":"T   Pin"};
+            for(int i=0;i<8;i++){Box(264+102*i,10,98,39,i==page?lime:card);Txt(tabs[i],269+102*i,19,14,i==page?BackColor:white);}
+            ToolsBar();if(page==6){DrawTrack();return;}if(a.live==null){
                 Txt(a.state.Text,25,75,21,white);
                 Body();
                 for(int i=0;i<4;i++){
@@ -251,6 +251,7 @@ partial class Apex {
         Read(new byte[324]);if(!paused)throw new Exception("Pause failed");live=null;using(var view=new Scope(this))using(var img=new Bitmap(1100,780)){view.DrawToBitmap(img,new Rectangle(0,0,1100,780));img.Save("preview-waiting.png");}
     }
 }
+
 
 
 
