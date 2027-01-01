@@ -24,7 +24,7 @@ using System.Diagnostics;
  }
  void SelectCar(string name){
  SaveRun();run="";folder="";Reset();id=name;model=Model(id);car.Text=name;
- folder=Path.Combine(root,name.Replace("     /     "," - "));targets=LoadTargets();
+ folder=Path.Combine(root,name.Replace("     /     "," - "));targets=LoadTargets();ResumeReview();
  try{Directory.CreateDirectory(folder);
  if(!Directory.EnumerateFiles(folder,"Tune *.txt").Any())File.WriteAllText(Path.Combine(folder,"Tune "+Stamp()+" baseline.txt"),DefaultSheet());
  }catch(Exception e){Problem(e);}
@@ -34,7 +34,7 @@ using System.Diagnostics;
  void SaveRun(){
  if(run=="")return;
  try{
- FlushTrace();RecordProposal();string body=model+"\r\n"+id+"\r\nSaved targets: "+Path.GetFileName(Directory.GetFiles(folder,"Settings *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\nLatest sheet at save: "+Path.GetFileName(Directory.GetFiles(folder,"Tune *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\n"+"\r\n"+DateTime.Now.ToString("s")+"   /   "+(frames>=600?"TESTED":"Collecting")+"\r\n"+stats.Text.Replace("\n","\r\n")+"\r\n"+advice.Text.Replace("\n","\r\n")+FindingsReport()+"\r\n\r\nCalculator draft at start (unverified)\r\n"+linkedBuild;
+ FlushTrace();RecordProposal();string body=model+"\r\n"+id+"\r\nSaved targets: "+Path.GetFileName(Directory.GetFiles(folder,"Settings *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\nLatest sheet at save: "+Path.GetFileName(Directory.GetFiles(folder,"Tune *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\n"+"\r\n"+DateTime.Now.ToString("s")+"   /   "+(frames>=600?"TESTED":"Collecting")+"\r\n"+stats.Text.Replace("\n","\r\n")+"\r\n"+advice.Text.Replace("\n","\r\n")+FindingsReport()+"\r\n"+String.Join("\r\n",Compare())+"\r\n\r\nCalculator draft at start (unverified)\r\n"+linkedBuild;
  string tmp=run+".tmp";File.WriteAllText(tmp,body);
  if(File.Exists(run))File.Replace(tmp,run,null);else File.Move(tmp,run);
  if(frames>=600&&step!=0&&lastAdvice!=reason){
@@ -183,10 +183,11 @@ partial class Apex:Form {
  if(a.step!=new[]{-5,-5,-3,2,0}[k])Environment.Exit(1);
  p[212]=1;a.Read(p);if(a.frames!=1)Environment.Exit(2);
  }
- a.SaveRun();if(Directory.GetDirectories(a.root).Length!=2||Directory.GetFiles(a.root,"Tune *.txt",SearchOption.AllDirectories).Length!=2||Directory.GetFiles(a.root,"Plan *.txt",SearchOption.AllDirectories).Length<4||Directory.GetFiles(a.root,"Test *.txt",SearchOption.AllDirectories).Count(f=>File.ReadAllText(f).Contains("TESTED"))<5)Environment.Exit(3);a.TestScope();a.TestLink();a.TestAuto();a.TestGrip();Console.WriteLine("Passed");
+ a.SaveRun();if(Directory.GetDirectories(a.root).Length!=2||Directory.GetFiles(a.root,"Tune *.txt",SearchOption.AllDirectories).Length!=2||Directory.GetFiles(a.root,"Plan *.txt",SearchOption.AllDirectories).Length<4||Directory.GetFiles(a.root,"Test *.txt",SearchOption.AllDirectories).Count(f=>File.ReadAllText(f).Contains("TESTED"))<5)Environment.Exit(3);a.TestScope();a.TestLink();a.TestAuto();a.TestGrip();a.TestChecks();Console.WriteLine("Passed");
  }
  }
 }
+
 
 
 

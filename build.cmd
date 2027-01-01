@@ -11,13 +11,14 @@ if not exist Microsoft.Web.WebView2.Core.dll (
 )
 set "OPTIONS=/platform:x64 /r:System.Web.Extensions.dll /r:Microsoft.Web.WebView2.Core.dll /r:Microsoft.Web.WebView2.WinForms.dll /resource:Tune.html,Tune.html /resource:Cars.tsv,Cars.tsv /resource:FH6-Tuner.html,FH6-Tuner.html"
 if /I "%1"=="test" goto test
-"%CSC%" /nologo %OPTIONS% /target:winexe /out:ApexLive.exe ApexLive.cs Telemetry.cs Findings.cs Integration.cs AutoTune.cs Grip.cs
+"%CSC%" /nologo %OPTIONS% /target:winexe /out:ApexLive.exe ApexLive.cs Telemetry.cs Findings.cs Integration.cs AutoTune.cs Grip.cs Checklist.cs
 exit /b %errorlevel%
 :test
-"%CSC%" /nologo %OPTIONS% /target:exe /out:TestApex.exe ApexLive.cs Telemetry.cs Findings.cs Integration.cs AutoTune.cs Grip.cs
+"%CSC%" /nologo %OPTIONS% /target:exe /out:TestApex.exe ApexLive.cs Telemetry.cs Findings.cs Integration.cs AutoTune.cs Grip.cs Checklist.cs
 if errorlevel 1 exit /b 1
 TestApex.exe test
 exit /b %errorlevel%
+
 
 
 

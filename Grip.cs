@@ -11,7 +11,7 @@ partial class Apex {
     }
     readonly Dictionary<string,Episode> incidents=new Dictionary<string,Episode>();
     string grip="Waiting for motion",candidate="",active="";
-    double timeOn,quiet,sinceInput,liftTime,coastTime,clockMs,priorSteer,priorGas,priorBrake;
+    double timeOn,quiet,sinceInput,liftTime,coastTime,priorSteer,priorGas,priorBrake;
     uint packetTime;
     bool previous,roughStart;
     public bool driftMode;
@@ -110,7 +110,7 @@ partial class Apex {
     }
     string activeLabel="";
     class Card {
-        public string title,why,setting,from,to,change,reason;
+        public Card(){} public string title,why,setting,from,to,change,reason;
         public int field,priority;
     }
     static string Explain(int i){
@@ -148,3 +148,4 @@ partial class Apex {
         if(!grip.StartsWith("Four-wheel"))throw new Exception("Four wheel slide");
     }
 }
+

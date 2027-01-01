@@ -78,7 +78,7 @@ partial class Apex {
         var previous=heightStep;var oldLocks=locks;bool oldDrift=driftMode;if(options!=null&&options.Length==37)locks=options;driftMode=drift;heightStep=inc;
         try{WriteSafe(Path.Combine(folder,"Settings "+Stamp()+".txt"),SettingsText(clean));}
         catch{heightStep=previous;locks=oldLocks;driftMode=oldDrift;throw;}
-        run="";targets=clean;Reset();
+        run="";targets=clean;review=comparison=null;Reset();
     }
     void TestAuto(){
         var vals=new string[fields.Length];vals[18]="28";vals[22]="10";vals[34]="65";vals[0]="29";
@@ -105,7 +105,7 @@ partial class Apex {
             string draft=Path.Combine(a.folder,"Editor.json");
             calc.CoreWebView2.PostWebMessageAsJson(serializer.Serialize(new{
                 init=init,keys=fields,values=a.targets,increment=a.heightStep,car=a.model,drive=a.id.Split(' ').Last(),
-                frames=a.frames,finished=a.finished,proposal=proposal,locks=a.locks,drift=a.driftMode,grip=a.grip,
+                frames=a.frames,finished=a.finished,proposal=proposal,locks=a.locks,drift=a.driftMode,grip=a.grip,comparison=a.Compare(),checklist=a.review,
                 draft=init&&File.Exists(draft)?File.ReadAllText(draft):null
             }));
         }
@@ -116,10 +116,18 @@ partial class Apex {
             if(msg=="garage"){a.Garage();return;}
             if(msg=="finish"){
                 if(a.frames<600)throw new Exception("Collect 600 moving samples first.");
-                a.Evaluate();a.finished=true;a.SaveRun();previousSamples=-60;TuneUpdate(false);return;
+                a.Evaluate();a.finished=true;a.CreateChecklist();a.SaveRun();previousSamples=-60;TuneUpdate(false);return;
             }
             var input=serializer.Deserialize<Dictionary<string,string>>(msg);
             string path=Path.Combine(a.folder,"Editor.json");
+            if(input["cmd"]=="check"||input["cmd"]=="apply"){
+                a.SelectChecks(serializer.Deserialize<int[]>(input["ids"]));
+                if(input["cmd"]=="apply"){
+                    a.SaveChecks();WriteSafe(path,"");TuneUpdate(true);
+                    web.PostWebMessageAsString("Checked settings saved. Drive the same route to compare.");
+                }
+                return;
+            }
             if(input["cmd"]=="draft"){WriteSafe(path,msg);return;}
             if(input["cmd"]=="discard"){WriteSafe(path,"");TuneUpdate(true);return;}
             if(input["cmd"]!="save")return;
@@ -129,5 +137,6 @@ partial class Apex {
         }
     }
 }
+
 
 

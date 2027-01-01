@@ -21,6 +21,14 @@ progress{width:100%;height:8px;accent-color:var(--lime)}footer{margin-top:13px;g
 .grid{grid-template-columns:minmax(0,1.65fr) minmax(325px,1fr)}
 #grip{color:#66d4f6}.test{max-height:335px}
 @media(max-width:870px){.grid{grid-template-columns:1fr}}
+
+.fix label{display:flex;align-items:center;gap:8px;font-weight:650;color:white;cursor:pointer;margin-top:8px;padding:8px 0}
+.fix input{width:21px;height:21px;accent-color:var(--lime)}
+.fix.done{border-color:var(--lime);background:#192821}
+.fix.done label,#comparison{color:var(--lime)}
+#use:enabled{color:#102000;background:var(--lime);border-color:var(--lime)}
+#comparison{font-size:14px;line-height:1.55}.fix strong{font-size:16px}
+#caption{color:white;font-weight:600}.test{max-height:345px}
 </style>
 <main>
 <nav id="tabs"></nav>
@@ -30,9 +38,9 @@ progress{width:100%;height:8px;accent-color:var(--lime)}footer{margin-top:13px;g
 <div id="controls"></div><div id="extra"></div><p id="hint"></p>
 <p>Lock a setting to exclude it from the next test. Leave unknown values blank. Slider ranges are guides. Type exact values using your in-game units.</p></section>
 <aside><h2>Recommended tune</h2><p id="grip"></p><p id="samples"></p><progress id="progress" max="600" value="0"></progress>
-<div class="test"><div id="changes"></div><div id="notes"></div></div>
-<button id="use" disabled>Copy suggested tune to draft</button>
-<p>Suggestions use the saved setup. Transfer changes to FH6 manually before retesting.</p></aside>
+<div id="comparison"></div><p id="caption"></p><div class="test"><div id="changes"></div><div id="notes"></div></div>
+<button id="use" disabled>Save checked tune</button>
+<p>Make the change in FH6, then tick it here. Saving updates Apex only. Unchecked settings stay the same.</p></aside>
 </div>
 <footer><button id="save" class="primary">Save &amp; start test</button><button id="discard">Restore saved</button><button id="garage">Garage</button><button id="finish" disabled>Finish test</button></footer>
 <p id="feedback" role="status">Enter your current tune, then save and drive. Your original stays in Garage.</p>
@@ -105,6 +113,21 @@ function draw(){
  }
 }
 sections.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>{if(data){category=i;draw();scrollTo(0,0)}};$('tabs').append(b)})
+let selected=new Set()
+function countChecks(){
+ $('use').disabled=!selected.size
+ $('use').textContent=selected.size?'Save '+selected.size+' checked change'+(selected.size===1?'':'s')+' & retest':'Save checked tune'
+}
+function plain(c){
+ const name=c.title.toLowerCase()
+ if(name.includes('wheelspin')||name.includes('slip on power'))return c.field===32?'Front tires spin when you accelerate':'Rear tires spin when you accelerate'
+ if(name.includes('lift oversteer'))return 'The rear steps out when you lift off'
+ if(name.includes('oversteer'))return name.includes('power')?'The rear slides as you accelerate out of turns':'The rear slides in corners'
+ if(name.includes('understeer'))return name.includes('brake')?'The car runs wide while braking':'The car runs wide in turns'
+ if(c.field===22||c.field===23)return (c.field===22?'Front':'Rear')+' suspension nearly bottoms out'
+ if(c.field===31)return 'A wheel may be locking under braking'
+ return c.title
+}
 function update(d){
  data=d
  if(d.init){
@@ -124,47 +147,52 @@ function update(d){
  $('progress').value=saved?d.frames:0
  $('finish').disabled=!ready||d.finished
  $('finish').textContent=d.finished?'Test finished':'Finish test'
- $('changes').replaceChildren();$('notes').replaceChildren()
- if(ready){
-  if(d.proposal.cards)d.proposal.cards.forEach((c,j)=>{
+ $('changes').replaceChildren();$('notes').replaceChildren();$('comparison').replaceChildren()
+ const review=d.checklist
+ selected=new Set(review?.chosen||[])
+ const cards=review?.cards||d.proposal.cards||[]
+ for(const text of d.comparison||[]){const node=document.createElement('div');node.textContent=text;$('comparison').append(node)}
+ $('caption').textContent=review&&!d.finished?'Previous test • finish this run to replace it':d.finished?'Check only what you changed in FH6':ready?'Finish test to unlock the checklist':'Save your setup and drive to get suggestions.'
+ if(ready||review){
+  cards.forEach((c,j)=>{
    const card=document.createElement('div')
    card.className='fix'
    const add=(tag,text)=>{let el=document.createElement(tag);el.textContent=text;card.append(el);return el}
-   add('small',(j===0?'FIRST CHECK':'CHECK '+(j+1))+'    /    '+c.why)
-   add('strong',c.title)
-   add('div',c.setting+'    '+c.from+' → '+(c.to?c.to+'   ('+c.change+')':c.change))
+   add('small',(j===0?'TRY FIRST':'NEXT OPTION')+'    /    '+c.why)
+   add('strong',plain(c))
+   const where=c.field>=32?'Differential':c.field===31?'Brakes':c.field>=22?'Springs':c.field>=18?'Anti-roll bars':'Tires'
+   const setting=c.field===34?'Rear acceleration':c.field===32?'Front acceleration':c.setting
+   add('div',where+' › '+setting)
+   if(c.to)add('strong',c.from+' → '+c.to+'   ('+c.change+')')
+   else if(c.change.startsWith('Check'))add('div','Inspect only. No pressure change suggested.')
+   else add('div',c.change+' • '+(c.from==='—'?'Enter your current value for a target.':'Check your slider range or height step.'))
    add('p',c.reason)
-   if(c.to&&d.finished){
-    add('button','Use this change in draft').onclick=()=>{
-      if(locks[c.field])return
-      values[c.field]=c.to
-      category=bounds.findIndex((v,i)=>c.field>=v&&c.field<bounds[i+1])
-      changed();draw();scrollTo(0,0)
+   if(c.to){
+    const l=add('label',''),box=document.createElement('input')
+    box.type='checkbox';box.checked=selected.has(c.field);box.disabled=!review
+    card.classList.toggle('done',box.checked)
+    l.append(box,document.createTextNode(review?'Changed in FH6':'Finish test to confirm'))
+    box.onchange=()=>{
+     if(box.checked)selected.add(c.field);else selected.delete(c.field)
+     card.classList.toggle('done',box.checked);countChecks()
+     send({cmd:'check',ids:JSON.stringify([...selected])})
     }
    }
    $('changes').append(card)
   })
-  else d.proposal.values.forEach((v,i)=>{
-   if(v===d.values[i])return
-   let div=document.createElement('div'),num=document.createElement('span')
-   div.className='change';num.textContent=d.values[i]+' → '+v
-   div.append(d.keys[i],num);$('changes').append(div)
-  })
-  for(const s of d.proposal.notes){let p=document.createElement('p');p.textContent=s;$('notes').append(p)}
+  if(!review||d.finished)for(const text of d.proposal.notes){let p=document.createElement('p');p.textContent=text;$('notes').append(p)}
  }
- $('use').disabled=!ready||!d.proposal.changes||!d.finished
- if(ready&&!d.finished&&!dirty)$('feedback').textContent='The proposed tune updates as you drive. Finish test to freeze your results.'
+ countChecks()
+ if(ready&&!d.finished&&!dirty)$('feedback').textContent='Finish test when you have repeated the same corners and exits.'
 }
 $('save').onclick=()=>{if(data)send({cmd:'save',values:JSON.stringify(values),inc,...options()})}
 $('discard').onclick=()=>{if(!dirty||confirm('Discard edits and load the saved setup?')){send({cmd:'discard'});$('feedback').textContent='Saved setup restored.'}}
 $('garage').onclick=()=>send('garage')
-$('finish').onclick=()=>{send('finish');$('feedback').textContent='Test finished. Compare your results and copy any changes into a draft.'}
+$('finish').onclick=()=>{send('finish');$('feedback').textContent='Check the changes you make in FH6, then save the checked tune.'}
 $('use').onclick=()=>{
- if(dirty&&!confirm('Replace the current draft with the generated tune?'))return
- values=data.proposal.values.map((v,i)=>locks[i]?values[i]:v);inc=data.increment||'';changed()
- category=bounds.findIndex((v,i)=>values.some((x,j)=>j>=v&&j<bounds[i+1]&&x!==data.values[j]))
- if(category<0)category=0
- draw();$('feedback').textContent='Proposed tune copied. Match these changes in FH6, then save and start another test.'
+ if(!selected.size)return
+ if(dirty&&!confirm('Save only checked changes from the tested tune and discard unsaved editor changes?'))return
+ send({cmd:'apply',ids:JSON.stringify([...selected])})
 }
 host.addEventListener('message',e=>{if(typeof e.data==='string')$('feedback').textContent=e.data;else update(e.data)})
 send('ready')
