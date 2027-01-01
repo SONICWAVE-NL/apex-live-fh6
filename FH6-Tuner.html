@@ -61,6 +61,7 @@ $('remove').onclick=()=>{if(confirm('Delete this saved setup?'))persist(db.filte
 $('car').oninput=()=>{$('status').textContent='';render()};$('issue').onchange=render;list();render()
 if(window.chrome && window.chrome.webview){
   const host=window.chrome.webview
+  document.getElementById("ratio").closest("details").hidden=true;document.getElementById("gear").hidden=true
   $('garage').closest('section').hidden=true
   $('save').textContent='Save build version'
   $('model').readOnly=true
@@ -72,7 +73,7 @@ if(window.chrome && window.chrome.webview){
   const sync=version=>{
     if(!$('car').checkValidity())return
     const values=Object.fromEntries(fields.map(x=>[x.id,x.value]))
-    const summary=[$('eventName').textContent,$('results').innerText,$('gear').textContent].join('\r\n')
+    const summary=[$('eventName').textContent,$('results').innerText].join('\r\n')
     host.postMessage(JSON.stringify({save:version?'version':'draft',inputs:JSON.stringify(values),summary}))
   }
   host.addEventListener('message',e=>{
@@ -92,4 +93,6 @@ if(window.chrome && window.chrome.webview){
   host.postMessage('ready')
 }
 </script></html>
+
+
 

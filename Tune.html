@@ -42,12 +42,40 @@ progress{width:100%;height:8px;accent-color:var(--lime)}footer{margin-top:13px;g
 #use{margin-top:4px}.fix small{font-size:11px}
 .control.suggest{border-left:3px solid var(--gold);padding-left:6px}
 button.alert:not(.active){border-bottom:3px solid var(--gold)}.next{color:var(--gold);font-size:12px;display:block}
+#reports,#gearCalc{padding:12px 15px;background:#1a2939;border:1px solid #35485c;border-radius:6px;margin-bottom:12px}
+#reports summary{font-weight:700;color:var(--blue)}#gearCalc{background:#101926}
+.problemRow{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:9px 0}.problemRow label{flex:1;min-width:125px;font-size:13px;color:#bed1e4}
+.problemRow input,.problemRow select{display:block;width:100%;margin-top:5px;color:white}
+.report{padding:10px 12px;border-left:3px solid var(--blue);background:#101926;margin-top:8px}
+.report button{margin-right:8px}#gearResult{font-size:15px;font-weight:bold;color:var(--lime)}
+.gearBar{display:grid;grid-template-columns:37px 1fr 100px;gap:10px;align-items:center;font-size:13px;margin:6px 0}
+.gearBar i{display:block;height:6px;background:var(--blue)}
+#gearCalc details{margin-top:12px}
 </style>
 <main>
 <nav id="tabs"></nav>
 <div class="row"><h1 id="category">Setup</h1><span id="modes"><select id="discipline" aria-label="Test mode"><option>Road grip</option><option>Drift practice</option></select> &nbsp; / &nbsp; <b id="state">Waiting</b></span></div>
+<details id="reports">
+<summary>Report a handling problem<span id="reportCount"></span></summary>
+<div class="problemRow">
+<label>What happens?<select id="problem"></select></label>
+<label>When?<select id="phase"></select></label>
+<label>Notes (optional)<input id="reportNote" maxlength="160" placeholder="Turn 4, wet road…"></label>
+<button id="addReport" class="primary">Add report</button>
+</div>
+<p>Reports stay with this build. A matching test suggestion moves to the top. Try one change at a time.</p>
+<div id="reportList"></div>
+</details>
 <div class="grid">
 <section><div id="bar"></div><small>CURRENT SETUP &nbsp; / &nbsp; ENTER YOUR FH6 VALUES</small>
+<div id="gearCalc" hidden>
+<h2>Gear ratio calculator</h2>
+<div class="problemRow"><label>Adjust<select id="gearField"></select></label><label>Speed unit<select id="speedUnit"><option>km/h</option><option>mph</option></select></label></div>
+<p>Use top gear for final drive, or select a specific gear. Enter speed at redline from FH6’s gearing graph. Actual speed depends on power and drag.</p>
+<div class="problemRow"><label>Current speed<input id="actualSpeed" type="number" min="0" step="any"></label><label>Target speed<input id="goalSpeed" type="number" min="0" step="any"></label></div>
+<p id="gearResult" role="status"></p><button id="applyGear" class="primary">Copy ratio to draft</button>
+<details><summary>Speed by gear · current → proposed</summary><div id="gearBars"></div></details>
+</div>
 <div id="controls"></div><div id="extra"></div><p id="hint"></p>
 <p>Lock a setting to exclude it from the next test. Leave unknown values blank. Slider ranges are guides. Type exact values using your in-game units.</p></section>
 <aside><h2 id="verdict">Road test</h2><p id="grip"></p><p id="samples"></p><progress id="progress" max="600" value="0"></progress>
@@ -64,6 +92,160 @@ const sections=['Tires','Gearing','Alignment','Anti-roll bars','Springs','Dampin
 const bounds=[0,2,13,18,20,24,28,30,32,37]
 const hints=['Pressure is saved in PSI. Switch units to enter bar.','Enter the final drive and only the gears fitted to your transmission.','Use negative numbers for negative camber and toe. Angles are in degrees.','Front and rear roll stiffness affect cornering balance.','Use your game units. Optional height step converts click recommendations into values.','Enter rebound first and then bump.','Enter front and rear downforce in your game units.','Balance and pressure are percentages.','Only the differentials fitted to this drivetrain are shown.']
 let locks=Array(37).fill(false),data,values=[],inc='',category=0,bar=false,dirty=false
+const problems=[
+ ['The back slides out','Rear grip'],
+ ['The car runs wide','Front grip'],
+ ['The wheels spin','Traction'],
+ ['The wheels lock up','Braking'],
+ ['The car bottoms out','Suspension'],
+ ['I hit the rev limiter too early','Gearing'],
+ ['Acceleration feels slow','Gearing']
+]
+const phases=[
+ ['While accelerating out of a turn','In the middle of a turn','When I lift off','When braking'],
+ ['In the middle of a turn','While accelerating','When braking'],
+ ['In a straight line','Leaving a turn'],
+ ['When braking'],
+ ['At the front','At the rear'],
+ ['In one gear','In top gear'],
+ ['After a shift','Through every gear']
+]
+let reports=[],draftGear={field:2,unit:'km/h',current:'',goal:''}
+function reportField(r){
+ const front=data.drive==='FWD',rear=data.drive==='RWD'
+ switch(r.problem){
+ case 0:return r.phase===0&&!front?34:r.phase===3?null:19
+ case 1:return r.phase===1&&!rear?32:r.phase===2?null:18
+ case 2:return null
+ case 3:return 31
+ case 4:return 22+r.phase
+ default:return 2
+ }
+}
+function reportText(r){
+ return problems[r.problem][0]+' • '+phases[r.problem][r.phase]
+}
+function guidance(r){
+ const k=reportField(r)
+ const tips=[
+ ['Feed in throttle later and compare the same exit.','Hold a steady speed through the corner.','Lift off smoothly before turning.','Brake earlier with the steering straight. Check for rear locking before changing balance.'],
+ ['Reduce entry speed and check whether you can hold your line.','Try less throttle until the steering unwinds.','Finish more of your braking before turning.'],
+ ['Compare three pulls in the same gear. Check whether both tires spin before changing gearing.','Roll on power gradually. Wheelspin alone cannot identify the right differential setting.'],
+ ['Brake progressively and check for locking again in the same braking zone.'],
+ ['Check whether the front reaches full compression on a smooth road.','Check whether the rear reaches full compression on a smooth road.'],
+ ['Choose that gear and increase its target redline speed slightly.','Choose Final drive and increase the target redline speed.'],
+ ['Compare the gap between the two gear ratios. A shorter next gear keeps RPM higher.','A higher final drive ratio increases wheel torque, but lowers speed at redline.']
+ ]
+ return tips[r.problem][r.phase]
+}
+function reportControls(){
+ const i=+$('problem').value
+ $('phase').replaceChildren(...phases[i].map((s,k)=>new Option(s,k)))
+}
+function saveReports(){
+ send({cmd:'reports',items:JSON.stringify(reports.map(r=>({problem:r.problem,phase:r.phase,text:reportText(r),note:r.note})))})
+}
+function showReports(){
+ $('reportList').replaceChildren()
+ $('reportCount').textContent=reports.length?' · '+reports.length:''
+ const cards=data?.checklist?.cards||data?.proposal?.cards||[]
+ for(const r of reports){
+  const k=reportField(r),box=document.createElement('div')
+  box.className='report'
+  function add(tag,text){const el=document.createElement(tag);el.textContent=text;box.append(el);return el}
+  add('strong',reportText(r))
+  if(r.note)add('p',r.note)
+  add('p',guidance(r))
+  const match=cards.find(c=>c.to&&c.field===k)
+  if(k!==null){
+   let suggestion=null
+   const old=values[k]==null?NaN:Number(values[k])
+   const label=data.keys[k]
+   if(match)add('p','The test also suggests '+label+' '+match.from+' → '+match.to+'. Review the test card before changing it.')
+   else if(k===2)add('p','Use your measured speed at redline in the calculator.')
+   else if(locks[k])add('p',label+' is locked. No adjustment proposed.')
+   else if($('discipline').selectedIndex===1&&k!==31&&k!==22&&k!==23)add('p','Drift practice is on. No road-grip adjustment proposed.')
+   else if(!Number.isFinite(old))add('p','Enter your current '+label+' to see a trial value.')
+   else {
+    let next=k===18||k===19?Math.max(1,old-.5):k===22||k===23?(+inc>0?old+2*Number(inc):null):Math.max(0,old-3)
+    if(next===null)add('p','Enter the height change per click under Springs, or try two clicks higher.')
+    else if(next!==old&&!(k===18&&old<1||k===19&&old<1)){
+     suggestion=String(+next.toFixed(4))
+     add('small','DRIVER REPORT ONLY · OPTIONAL TEST')
+     add('p',sections[group(k)]+' › '+label+'   '+old+' → '+suggestion+'. '+(k===19?'A softer rear bar may help the back hold its line.':k===18?'A softer front bar may help the car turn.':k===31?'Lower pressure can reduce locking. Check stopping distance.':k>=32?'Less locking can help in a turn. Watch for inside-wheel spin.':'Extra travel can reduce bottoming out.'))
+    }
+   }
+   const jump=add('button',suggestion?'Try '+suggestion+' in draft':'Open '+sections[group(k)])
+   jump.onclick=()=>{
+    if(suggestion){values[k]=suggestion;r.used=true;changed()}
+    category=group(k);draw();$('reports').open=false
+    $('v'+k)?.scrollIntoView({block:'center'})
+    if(suggestion)$('feedback').textContent='Draft updated. Apply this one change in FH6 before saving and testing.'
+   }
+   if(suggestion&&r.used){jump.disabled=true;jump.textContent='Draft updated • retest first'}
+  }
+  const remove=add('button','Remove');remove.onclick=()=>{reports=reports.filter(t=>t!==r);saveReports();showReports();update({...data,init:false,checklist:data.checklist?{...data.checklist,chosen:[...selected]}:null})}
+  $('reportList').append(box)
+ }
+}
+$('problem').replaceChildren(...problems.map((s,i)=>new Option(s[0],i)))
+$('problem').onchange=reportControls;reportControls()
+$('addReport').onclick=()=>{
+ if(!data)return
+ const problem=+$('problem').value,phase=+$('phase').value,note=$('reportNote').value.trim()
+ reports=reports.filter(r=>r.problem!==problem||r.phase!==phase)
+ reports.unshift({problem,phase,note});$('reportNote').value=''
+ saveReports();showReports();update({...data,init:false,checklist:data.checklist?{...data.checklist,chosen:[...selected]}:null})
+}
+function renderGear(){
+ const k=draftGear.field
+ $('gearField').value=String(k);$('speedUnit').value=draftGear.unit
+ $('actualSpeed').value=draftGear.current;$('goalSpeed').value=draftGear.goal
+ const now=+draftGear.current,goal=+draftGear.goal,old=+values[k],target=Math.round(old*now/goal*100)/100
+ const out=$('gearResult'),apply=$('applyGear')
+ apply.disabled=true;$('gearBars').replaceChildren()
+ if(!old||old<=0){out.textContent='Enter '+data.keys[k]+' in the setup below.';return}
+ if(!(now>0&&goal>0)){out.textContent='Enter both speeds at the same engine RPM. Use redline for both.';return}
+ const speed=target>0?now*old/target:0
+ if(target<.1||target>20||!Number.isFinite(target)){out.textContent='Check your speeds. The result is outside the calculator range.';return}
+ const crossed=k>2&&((k>3&&+values[k-1]>0&&target>=+values[k-1])||(k<12&&+values[k+1]>0&&target<=+values[k+1]))
+ out.textContent=data.keys[k]+'   '+old.toFixed(2)+' → '+target.toFixed(2)+'  ·  '+speed.toFixed(1)+' '+draftGear.unit+' at redline'
+ if(locks[k])out.textContent+=' • Locked'
+ else if(crossed)out.textContent+=' • Would overlap another gear. Adjust your target.'
+ else if(old===target)out.textContent+=' • No change needed'
+ else apply.disabled=false
+ apply.onclick=()=>{
+  if(apply.disabled)return
+  values[k]=target.toFixed(2);draftGear.current=String(+speed.toFixed(4));changed();draw()
+  $('feedback').textContent='Ratio copied to your draft. Set it in FH6, then save and retest.'
+ }
+ const ref=k===2?values.reduce((n,x,i)=>i>=3&&+x>0?i:n,0):k
+ if(!ref)return
+ const speeds=[]
+ for(let i=3;i<13;i++)if(+values[i]>0){
+  const before=now*Number(values[ref])/Number(values[i])
+  speeds.push({i,before,after:before*(i===k||k===2?old/target:1)})
+ }
+ const max=Math.max(...speeds.map(s=>s.after))
+ for(const s of speeds){
+  const row=document.createElement('div');row.className='gearBar'
+  const band=document.createElement('i');band.style.width=(100*s.after/max)+'%'
+  const track=document.createElement('div');track.append(band)
+  row.append('G'+(s.i-2),track,Math.round(s.before)+' → '+Math.round(s.after))
+  $('gearBars').append(row)
+ }
+}
+$('gearField').replaceChildren(...Array.from({length:11},(_,i)=>new Option(i?'Gear '+i:'Final drive',i+2)))
+$('gearField').onchange=()=>{draftGear.field=+$('gearField').value;draftGear.current=draftGear.goal='';renderGear()}
+$('speedUnit').onchange=()=>{
+ const factor=$('speedUnit').value==='mph'?1/1.609344:1.609344
+ for(const key of ['current','goal'])if(draftGear[key])draftGear[key]=String(+(+draftGear[key]*factor).toFixed(3))
+ draftGear.unit=$('speedUnit').value;renderGear()
+}
+for(const id of ['actualSpeed','goalSpeed'])$(id).oninput=()=>{
+ draftGear.current=$('actualSpeed').value;draftGear.goal=$('goalSpeed').value;renderGear()
+}
+
 function limits(i){
  if(i<2)return bar?[.7,4,.01]:[10,55,.1]
  if(i<13)return [.1,7,.01]
@@ -79,6 +261,7 @@ function limits(i){
 function options(){return {locks:JSON.stringify(locks),drift:String($('discipline').selectedIndex===1)}}
 $('discipline').onchange=changed
 function changed(){
+ if(category===1)renderGear();showReports()
  dirty=true
  $('feedback').textContent='Draft saved locally. Save & start test to record a new baseline.'
  send({cmd:'draft',values:JSON.stringify(values),inc,...options()})
@@ -111,6 +294,7 @@ function row(i){
  div.append(label,slider,input,lock);$('controls').append(div)
 }
 function draw(){
+ $('gearCalc').hidden=category!==1;if(category===1)renderGear()
  $('category').textContent=sections[category]
  $('controls').replaceChildren();$('extra').replaceChildren()
  Array.from($('tabs').children).forEach((el,k)=>el.className=k===category?'active':'')
@@ -148,6 +332,7 @@ let lastList='',markRows=()=>{}
 function update(d){
  data=d
  if(d.init){
+  draftGear={field:2,unit:'km/h',current:'',goal:''};reports=d.reports||[]
   const draft=d.draft?JSON.parse(d.draft):null
   values=draft?JSON.parse(draft.values):d.values.slice()
   inc=draft?draft.inc:d.increment||''
@@ -168,7 +353,7 @@ function update(d){
  const review=d.checklist
  selected=new Set(review?.chosen||[])
  const all=review?.cards||d.proposal.cards||[]
- const cards=all.filter(c=>c.to&&String(c.to)!==String(c.from))
+ const cards=all.filter(c=>c.to&&String(c.to)!==String(c.from)).sort((x,y)=>Number(reports.some(r=>reportField(r)===y.field))-Number(reports.some(r=>reportField(r)===x.field)))
  const show=!!review||ready
  const actionable=show&&cards.length>0
  $('verdict').textContent=actionable?(cards.length===1?'One change to test':cards.length+' changes to test'):show?'Keep your current settings':'Road test'
@@ -196,7 +381,7 @@ function update(d){
    }
   }
  }
- markRows=marks;marks()
+ markRows=marks;marks();if(d.init||d.finished||$('reports').open)showReports()
  for(const text of d.comparison||[]){const node=document.createElement('div');node.textContent=text;$('comparison').append(node)}
  $('caption').textContent=actionable?(review?'Try one change in FH6. Tick it when done.':'Finish the test to save changes.'):show?'No setting has enough evidence for a change.':'Drive above 35 km/h. Include braking, corners and acceleration.'
  if(show){
@@ -215,6 +400,7 @@ function update(d){
    const gear=c.field>=3&&c.field<=12
    const setting=c.field===34?'Rear acceleration':c.field===32?'Front acceleration':c.setting
    add('small',gear?'OPTIONAL TEST • LIMITED EVIDENCE':j===0?'TEST FIRST':'ALTERNATIVE TEST')
+   if(reports.some(r=>reportField(r)===c.field))add('small','Matches a setting in your report')
    add('h3',sections[group(c.field)]+'  ›  '+setting)
    const nums=add('div','');nums.className='numbers'
    nums.innerHTML='<span><small>CURRENT</small></span><span>→</span><span><small>TRY</small></span>'
@@ -252,4 +438,6 @@ $('use').onclick=()=>{
 host.addEventListener('message',e=>{if(typeof e.data==='string')$('feedback').textContent=e.data;else update(e.data)})
 send('ready')
 </script></html>
+
+
 

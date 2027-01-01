@@ -6,6 +6,36 @@ using System.Collections.Generic;
 using System.Web.Script.Serialization;
 
 partial class Apex {
+    class DriverReport{
+        public DriverReport(){}
+        public int problem,phase;
+        public string text,note;
+    }
+    DriverReport[] reports=new DriverReport[0];
+    string ReportsFile(){return Path.Combine(folder,"Handling.json");}
+    void LoadReports(){
+        reports=new DriverReport[0];
+        try{if(File.Exists(ReportsFile()))reports=serializer.Deserialize<DriverReport[]>(File.ReadAllText(ReportsFile()))??new DriverReport[0];}
+        catch(Exception ex){Problem(ex);}
+    }
+    string ReportText(){
+        if(reports.Length==0)return "";
+        return "\r\nDriver reports for this build\r\n"+String.Join("\r\n",reports.Select(x=>x.text+(String.IsNullOrWhiteSpace(x.note)?"":" — "+x.note)))+"\r\n";
+    }
+    void StoreReports(string payload){
+        var items=serializer.Deserialize<DriverReport[]>(payload);
+        int[] counts={4,3,2,1,2,2,2};
+        if(items==null||items.Length>16||items.Any(x=>x==null||x.problem<0||x.problem>=counts.Length||x.phase<0||x.phase>=counts[x.problem]||x.text==null||x.text.Length>200||x.note==null||x.note.Length>160))throw new Exception("Invalid driver report");
+        WriteSafe(ReportsFile(),serializer.Serialize(items));reports=items;
+        WriteSafe(Path.Combine(folder,"Handling reports.txt"),items.Length==0?"No current driver reports":ReportText());
+        SaveRun();
+    }
+    void TestReports(){
+        StoreReports(serializer.Serialize(new[]{new DriverReport{problem=0,phase=0,text="Rear slides on exit",note="Turn 4"}}));
+        LoadReports();
+        if(reports.Length!=1||!File.ReadAllText(run).Contains("Turn 4"))throw new Exception("Report archive failed");
+        StoreReports("[]");LoadReports();if(reports.Length!=0)throw new Exception("Report removal failed");
+    }
     bool finished;
     string heightStep="";
     static readonly CultureInfo inv=CultureInfo.InvariantCulture;
@@ -108,7 +138,7 @@ partial class Apex {
             var proposal=a.Generate();
             string draft=Path.Combine(a.folder,"Editor.json");
             calc.CoreWebView2.PostWebMessageAsJson(serializer.Serialize(new{
-                init=init,keys=fields,values=a.targets,increment=a.heightStep,car=a.model,drive=a.id.Split(' ').Last(),
+                init=init,reports=init?a.reports:null,keys=fields,values=a.targets,increment=a.heightStep,car=a.model,drive=a.id.Split(' ').Last(),
                 frames=a.frames,finished=a.finished,proposal=proposal,locks=a.locks,drift=a.driftMode,grip=a.grip,comparison=a.Compare(),checklist=a.review,
                 draft=init&&File.Exists(draft)?File.ReadAllText(draft):null
             }));
@@ -124,7 +154,7 @@ partial class Apex {
             }
             var input=serializer.Deserialize<Dictionary<string,string>>(msg);
             string path=Path.Combine(a.folder,"Editor.json");
-            if(input["cmd"]=="check"||input["cmd"]=="apply"){
+            if(input["cmd"]=="reports"){a.StoreReports(input["items"]);web.PostWebMessageAsString("Handling reports saved for this car.");return;}if(input["cmd"]=="check"||input["cmd"]=="apply"){
                 a.SelectChecks(serializer.Deserialize<int[]>(input["ids"]));
                 if(input["cmd"]=="apply"){
                     a.SaveChecks();WriteSafe(path,"");TuneUpdate(true);
@@ -141,6 +171,7 @@ partial class Apex {
         }
     }
 }
+
 
 
 

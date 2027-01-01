@@ -59,7 +59,30 @@ setup[6]='1.31';setup[7]='1.02';setup[8]='0.81'
 sample.checklist.cards.unshift({field:7,title:'Both rear tires spun in gear 5',from:'1.02',to:'0.99',setting:'Gear 5',why:'4 of 8 sampled readings across 2 separate bursts.',reason:'Repeat three pulls.'})
 receive({data:sample})
 if(!document.querySelector('.numbers')||document.getElementById('v7').value!=='1.02')throw Error('Missing target')
-document.getElementById('feedback').textContent='Simulated road test';document.title='TUNE_PASS'
+const get=id=>document.getElementById(id)
+get('addReport').click()
+const report=JSON.parse(ops.pop())
+if(report.cmd!=='reports'||!JSON.parse(report.items)[0].text.includes('back slides'))throw Error('Missing report')
+setup[2]='4.00'
+sample.reports=JSON.parse(report.items)
+receive({data:sample})
+if(!get('reportList').textContent.includes('Rear accel'))throw Error('Report did not reload')
+function input(id,n){get(id).value=n;get(id).dispatchEvent(new Event('input'))}
+input('actualSpeed',240);input('goalSpeed',300)
+get('applyGear').click()
+if(get('v2').value!=='3.20')throw Error('Final drive conversion failed')
+get('gearField').value=7;get('gearField').onchange()
+input('actualSpeed',150);input('goalSpeed',200)
+if(!get('applyGear').disabled)throw Error('Skipped gear overlap')
+input('goalSpeed',160)
+if(get('applyGear').disabled||!get('gearResult').textContent.includes('0.96'))throw Error('Individual gear ratio failed')
+get('v7').parentNode.querySelector('button').click()
+if(!get('applyGear').disabled)throw Error('Locked gear changed')
+get('v7').parentNode.querySelector('button').click()
+get('speedUnit').value='mph';get('speedUnit').onchange()
+if(!get('gearResult').textContent.includes('0.96'))throw Error('Unit conversion failed')
+get('speedUnit').value='km/h';get('speedUnit').onchange()
+get('feedback').textContent='Simulated road test';document.title='TUNE_PASS'
 </script>
 "@
 $page=(Get-Content Tune.html -Raw).Replace('<script>',"$stub<script>").Replace('</html>',"$check</html>")
@@ -68,6 +91,7 @@ $out=& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless
 if(!($out -match '<title>TUNE_PASS</title>')){throw 'Tune editor test failed'}
 
 & "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-first-run "--user-data-dir=$env:RUNNER_TEMP\test-edge" --window-size=1100,660 "--screenshot=$PWD\preview-editor.png" $url 2>$null | Out-Null
+
 
 
 

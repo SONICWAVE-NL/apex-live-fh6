@@ -103,3 +103,9 @@ A .track file is saved next to each new test in the local Garage. Choose Open tr
 ## 6 Log
 
 Latest first shows recent alerts. Active issues shows patterns still above the thresholds for this run. Driving events shows individual moments. Click an event to inspect its location in Track. A pattern is calculated across many samples and has no single location. Easing means the pattern dropped below the threshold. It does not confirm that the tune improved. Earlier Log files are translated for viewing in Garage without changing the original files.
+
+## Driver reports and gearing
+
+In Tune, open **Report a handling problem**. Choose what you feel and when it happens, optionally add a note, then select Add report. Reports stay with the car, performance index and drivetrain. Remove a report when resolved. The app highlights matching controls, but a driver report does not count as a measured telemetry event. Driver-only trial values are optional starting points. Check them against the in-game slider limits.
+
+Under **Tune → Gearing**, enter your current ratios. Select final drive or a single gear and enter current and desired speeds at the same redline. For final drive, use top gear. The suggested ratio equals current ratio times current speed divided by desired speed. The speed table assumes unchanged tires and redline. Available power, drag and traction can limit actual speed. Copy a ratio to your draft, match it in FH6, then save and retest.
