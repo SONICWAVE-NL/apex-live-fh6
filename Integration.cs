@@ -122,8 +122,8 @@ partial class Apex {
             Txt(a.udp==null?"OFFLINE":a.paused?"STANDBY":"LIVE",36,736,15,a.paused?amber:lime);
             Txt("127.0.0.1    /    UDP 5300",145,736,15,muted);
             Txt(a.frames+" samples",368,736,15,white);
-            string[] commands={"Reset run","Garage","Calculator"};
-            for(int i=0;i<3;i++){Box(548+i*176,729,170,36,Color.FromArgb(43,56,71));Txt(commands[i],570+i*176,735,16,white);}
+            string[] commands={"Reset run","Garage"};
+            for(int i=0;i<commands.Length;i++){Box(724+i*176,729,170,36,Color.FromArgb(43,56,71));Txt(commands[i],746+i*176,735,16,white);}
         }
     }
 }

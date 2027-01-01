@@ -51,10 +51,20 @@ button.alert:not(.active){border-bottom:3px solid var(--gold)}.next{color:var(--
 .gearBar{display:grid;grid-template-columns:37px 1fr 100px;gap:10px;align-items:center;font-size:13px;margin:6px 0}
 .gearBar i{display:block;height:6px;background:var(--blue)}
 #gearCalc details{margin-top:12px}
+main{padding-top:12px}
+.tune-heading{margin:0 0 12px}
+.tune-heading h1{font-size:25px;font-style:normal}
+.tune-heading b{letter-spacing:0;font-size:13px}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:4px;padding:4px 0}
+nav button{white-space:normal;min-height:42px}
+.row.setup-heading{margin:12px 0 9px}
+.setup-heading h2{color:#d8e6f4}
+section,aside{border:1px solid #304055;padding:16px}
+aside h2{font-size:21px}
+footer{border-top:1px solid #304055}
 </style>
 <main>
-<nav id="tabs"></nav>
-<div class="row"><h1 id="category">Setup</h1><span id="modes"><select id="discipline" aria-label="Test mode"><option>Road grip</option><option>Drift practice</option></select> &nbsp; / &nbsp; <b id="state">Waiting</b></span></div>
+<div class="row tune-heading"><h1>Tune</h1><span id="modes"><select id="discipline" aria-label="Test mode"><option>Road grip</option><option>Drift practice</option></select> &nbsp; / &nbsp; <b id="state">Waiting</b></span></div>
 <details id="reports">
 <summary>Report a handling problem<span id="reportCount"></span></summary>
 <div class="problemRow">
@@ -67,7 +77,8 @@ button.alert:not(.active){border-bottom:3px solid var(--gold)}.next{color:var(--
 <div id="reportList"></div>
 </details>
 <div class="grid">
-<section><div id="bar"></div><small>CURRENT SETUP &nbsp; / &nbsp; ENTER YOUR FH6 VALUES</small>
+<section><nav id="tabs" aria-label="Tuning categories"></nav>
+<div class="row setup-heading"><h2 id="category">Setup</h2></div>
 <div id="gearCalc" hidden>
 <h2>Gear ratio calculator</h2>
 <div class="problemRow"><label>Adjust<select id="gearField"></select></label><label>Speed unit<select id="speedUnit"><option>km/h</option><option>mph</option></select></label></div>

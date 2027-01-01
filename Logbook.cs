@@ -154,7 +154,7 @@ partial class Apex {
         void Footer(){
             Box(24,636,1052,75,card);
             Box(24,636,5,75,a.current.Count>0?amber:cyan);
-            Txt("6   LOG",41,645,15,cyan);Txt(a.current.Count+" active",41,675,15,white);
+            Txt("Driving events",41,645,15,cyan);Txt(a.current.Count+" active",41,675,15,white);
             var e=a.events.LastOrDefault();
             string title=e==null?"Watching for grip loss":e.Summary();
             string hint=e==null?"Click here to review driving events and recurring problems.":e.detail;
@@ -162,7 +162,7 @@ partial class Apex {
                 title=Plain(a.grip);hint=Tip(a.grip);
             }
             if(page==5){title="An event is one moment. A pattern is based on the whole run.";hint="Easing means the warning fell below its threshold. It does not confirm a fix.";}
-            LogLine(title,160,642,900,18,white);LogLine(hint,160,675,900,15,muted);
+            LogLine(title,180,642,875,18,white);LogLine(hint,180,675,875,15,muted);
         }
     }
 }

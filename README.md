@@ -51,19 +51,20 @@ Apex Live is an independent project with no affiliation to Microsoft, Xbox, Play
 
 ## Telemetry window
 
-The dashboard opens directly. Click the tabs or use the following shortcuts while the window has focus.
+Apex opens on **Car**. Use the three main tabs or their shortcuts.
 
 | Key | View |
 | --- | --- |
-| 1 | Wheels shows four animated compression gauges, travel, temperature, combined slip, slip ratio, normalized lateral slip, wheel speed and manual pressure targets. |
-| 2 | Dynamics shows power, controls, chassis motion, race data, lap times and position. |
-| 3 | Run compares repeated symptoms against road-grip thresholds and shows sample counts. |
-| 4 | Surface shows kerb contact, puddle depth, surface rumble and raw assist signals. |
-| S | Setup saves a version of 37 manual targets for the detected build. Enter tire pressures in PSI or bar. Blank fields are allowed. Saving starts a fresh test on the current car. |
+| 1 | Car shows live suspension travel, tire temperature, slip and your saved pressure targets. |
+| 2 | Tune contains the saved settings, gear ratio calculator, handling reports and recommendations. |
+| 3 | Track shows your route and marks where grip, braking or suspension issues occurred. Use Events to review the driving log and jump back to a point on the current route. |
+| S | Open Tune. |
 | T | Toggle always on top. |
-| Esc | Close the telemetry window. |
+| Esc | Close the telemetry window when the dashboard has focus. |
 
-Green indicates normal readings under the example thresholds. Amber means watch and red means check. Travel thresholds are 90% and 98.5%, absolute slip thresholds are 0.8 and 1.1, and tire temperature thresholds are 100 and 115 °C. Temperatures below 60 °C appear blue. These heuristics vary with compound and event. A momentary red value does not establish a bad setup. Check the Run view for repeated symptoms.
+Use **More** for driving events, run statistics, engine and inputs, road surface readings and the base tune calculator.
+
+Green indicates normal readings under the example thresholds. Amber means watch and red means check. Travel thresholds are 90% and 98.5%, absolute slip thresholds are 0.8 and 1.1, and tire temperature thresholds are 100 and 115 °C. Temperatures below 60 °C appear blue. These heuristics vary with compound and event. A momentary red value does not establish a bad setup. Open More → Run statistics for repeated symptoms.
 
 Car Dash supplies one temperature per tire. It omits tire pressure, wear, alignment settings and the installed tune. Pressure targets are user entries shared across each axle. The setup editor stores local targets separately from the freeform Tune sheets. It does not write to FH6.
 
@@ -72,9 +73,9 @@ Car Dash supplies one temperature per tire. It omits tire pressure, wear, alignm
 
 ## One window and a linked garage
 
-The bottom bar displays the local UDP connection, sample count, Reset run, Garage and Calculator. Open Calculator after driving a vehicle. Its car, performance index and drivetrain come from the connected build. Enter the weight and front percentage from the game. Valid edits automatically update the garage draft. Save build version keeps a separate snapshot. Choose a dashboard tab to leave the calculator. If you switch cars while editing, the calculator stays attached to the original build until reopened.
+The bottom bar displays the local UDP connection, sample count, Reset run and Garage. Open More → Base tune calculator after driving a vehicle. Its car, performance index and drivetrain come from the connected build. Enter the weight and front percentage from the game. Valid edits automatically update the garage draft. Save build version keeps a separate snapshot. Choose a dashboard tab to leave the calculator. If you switch cars while editing, the calculator stays attached to the original build until reopened.
 
-Reset run after applying the desired changes manually in FH6. Each test keeps a copy of the calculator proposal at its start, separately from the saved numeric targets. This does not establish that the settings were applied in the game. The Tune and Log tabs show suggestions and threshold crossings. Test reports and sampled CSV files stay in the local garage. Selecting Garage and then Open files opens the current vehicle folder.
+Reset run after applying the desired changes manually in FH6. Each test keeps a copy of the calculator proposal at its start, separately from the saved numeric targets. This does not establish that the settings were applied in the game. Tune and Driving events show suggestions and threshold crossings. Test reports and sampled CSV files stay in the local garage. Selecting Garage and then Open files opens the current vehicle folder.
 
 Car names use [Martin Refseth’s FH6 ordinal catalog](https://gist.github.com/HDR/0659d1717bc61504bf83750628963f4f) under the [MIT license](Cars-LICENSE.txt). Unlisted models retain a numeric ID. Vehicles with the same model ID, PI and drivetrain share a garage entry.
 

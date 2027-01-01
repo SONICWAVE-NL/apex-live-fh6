@@ -164,6 +164,7 @@ partial class Apex {
         }
         void TrackClick(float x,float y){
             if(y>=65&&y<111){
+                if(x>=548&&x<671){offset=0;SwitchPage(5);return;}
                 if(x>=935) {archive=null;focus=-1;Fit();}
                 else if(x>=775){
                     a.SaveTrack();
@@ -221,8 +222,9 @@ partial class Apex {
             int n=r.pts.Count;
             string name=demo?"SIMULATED  /  TEST CIRCUIT":r.label;
             if(name=="")name="Track recorder";
-            Txt(name.Length>65?name.Substring(0,65):name,24,61,16,white);
+            Txt(name.Length>54?name.Substring(0,54):name,24,61,16,white);
             Txt((archive!=null?"SAVED ROUTE":a.finished?"FINISHED":a.paused?"STANDBY":"RECORDING")+"   /   "+r.bends.Count+" turns   /   "+r.markers.Count+" alerts",24,88,14,cyan);
+            Box(548,65,123,41,card);Txt("Events",570,75,15,white);
             Box(680,65,84,41,card);Txt("Fit",707,75,15,white);
             Box(775,65,149,41,card);Txt("Open track",797,75,15,white);
             Box(935,65,141,41,archive==null?lime:card);Txt("Current run",948,75,15,archive==null?BackColor:white);

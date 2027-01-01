@@ -39,15 +39,27 @@ partial class Apex {
         Apex a;
         int page;bool demo;
         Graphics g;
+        readonly ContextMenuStrip more = new ContextMenuStrip();
+        static readonly string[] mainTabs = {"Car", "Tune", "Track"};
+        static readonly int[] mainPages = {0, 4, 6};
         Color lime=Color.FromArgb(190,249,83), muted=Color.FromArgb(161,179,201), white=Color.White, cyan=Color.FromArgb(102,212,246), amber=Color.FromArgb(255,195,79),red=Color.FromArgb(255,100,107),card=Color.FromArgb(26,35,48);
         public Scope(Apex owner){
-            a=owner;Text="Apex Live    /    1 Wheels    2 Dynamics    3 Run    4 Surface    5 Tune    6 Log    7 Track    S Edit    T Pin    Esc Close";
+            a=owner;Text="Apex Live";
             DoubleBuffered=true;BackColor=Color.FromArgb(12,18,27);ClientSize=new Size(1100,780);
             MinimumSize=new Size(630,450);StartPosition=FormStartPosition.CenterScreen;
             Rectangle area=Screen.PrimaryScreen.WorkingArea;
             ClientSize=new Size(Math.Min(1100,area.Width-40),Math.Min(780,area.Height-60));
+            more.Items.Add("Driving events", null, delegate{SwitchPage(5);});
+            more.Items.Add("Run statistics", null, delegate{SwitchPage(2);});
+            more.Items.Add("Engine and inputs", null, delegate{SwitchPage(1);});
+            more.Items.Add("Road surface readings", null, delegate{SwitchPage(3);});
+            more.Items.Add(new ToolStripSeparator());
+            more.Items.Add("Base tune calculator", null, delegate{SwitchPage(0);Calculator();});
+            more.Items.Add("Always on top", null, delegate{TopMost=!TopMost;});
+            more.Opening+=delegate{((ToolStripMenuItem)more.Items[6]).Checked=TopMost;};
+            FormClosed+=delegate{more.Dispose();};
             TrackControls();Resize+=delegate{PositionCalculator();};KeyDown+=delegate(object sender,KeyEventArgs e){
-                if(e.KeyCode>=Keys.D1&&e.KeyCode<=Keys.D7)SwitchPage(e.KeyValue-49);
+                if(e.KeyCode>=Keys.D1&&e.KeyCode<=Keys.D3)SwitchPage(mainPages[e.KeyValue-(int)Keys.D1]);
                 if(e.KeyCode==Keys.S)SwitchPage(4);
                 if(e.KeyCode==Keys.T)TopMost=!TopMost;
                 if(e.KeyCode==Keys.Escape)Close();
@@ -56,19 +68,23 @@ partial class Apex {
             MouseWheel+=delegate(object src,MouseEventArgs ev){if(page==5)Scroll(Math.Sign(ev.Delta)*3);};MouseDown+=delegate(object sender,MouseEventArgs e){
                 float scale=Math.Min(ClientSize.Width/1100f,ClientSize.Height/780f);
                 float y=(e.Y-(ClientSize.Height-scale*780)/2)/scale,x=(e.X-(ClientSize.Width-scale*1100)/2)/scale;
-                if(y>=724&&y<=770&&x>=548&&x<1076){
-                    if(x<724)a.Reset();else if(x<900)a.Garage();else Calculator();return;
+                if(y>=10&&y<50){
+                    for(int i=0;i<mainTabs.Length;i++)
+                        if(x>=350+i*165&&x<507+i*165){SwitchPage(mainPages[i]);return;}
+                    if(x>=932&&x<1076){more.Show(this,e.Location);return;}
                 }
-                if(page==5&&y>=125&&y<630&&!(x>=896&&y<=166)){LogClick(x,y);return;}if(page==6&&y>58){TrackClick(x,y);return;}if(y>=636&&y<=711){page=5;offset=0;Invalidate();return;}
-                if(a.live!=null&&y>=131&&y<166){
-                    if(page==4&&x>=710&&x<885)SwitchPage(4);
-                    if((page==4||page==5)&&x>=896&&x<=1076)a.Garage();
+                if(y>=729&&y<765&&x>=724&&x<1076){
+                    if(x<900)a.Reset();else a.Garage();
                     return;
                 }
-                if(y<0||y>58||x<264||x>=1080)return;
-                int hit=(int)((x-264)/102);
-                if(hit<7)SwitchPage(hit);else TopMost=!TopMost;
-                Invalidate();
+                if(page==6&&y>58){TrackClick(x,y);return;}
+                if(page==5&&y>=131&&y<169&&x>=896&&x<=1076){a.Garage();return;}
+                if(page==5&&y>=125&&y<630){LogClick(x,y);return;}
+                if(page!=5&&a.live!=null&&y>=636&&y<=711&&x>=24&&x<1076){offset=0;SwitchPage(5);return;}
+                if(page==4&&a.live!=null&&y>=131&&y<169){
+                    if(x>=710&&x<885)SwitchPage(4);
+                    if(x>=896&&x<=1076)a.Garage();
+                }
             };
         }
         void Box(float x,float y,float w,float h,Color c){using(var b=new SolidBrush(c))g.FillRectangle(b,x,y,w,h);}
@@ -173,11 +189,28 @@ partial class Apex {
             float scale=Math.Min(ClientSize.Width/1100f,ClientSize.Height/780f);
             g.TranslateTransform((ClientSize.Width-1100*scale)/2,(ClientSize.Height-780*scale)/2);g.ScaleTransform(scale,scale);
             g.SmoothingMode=SmoothingMode.AntiAlias;
-            Txt("/// APEX  /  TELEMETRY",23,16,18,lime);
-            string[] tabs={"1   Wheels","2   Dynamics","3   Run","4  Surface","5   Tune","6   Log","7   Track",TopMost?"T   Pinned":"T   Pin"};
-            for(int i=0;i<8;i++){Box(264+102*i,10,98,39,i==page?lime:card);Txt(tabs[i],269+102*i,19,14,i==page?BackColor:white);}
-            ToolsBar();if(page==6){DrawTrack();return;}if(a.live==null){
+            Txt("APEX LIVE",24,12,24,white);
+            string detail=page==1?"Engine and inputs":page==2?"Run statistics":page==3?"Road surface":page==5?"Driving events":"";
+            if(detail!="")Txt(detail,173,21,15,muted);
+            Box(24,52,1052,1,card);
+            for(int i=0;i<mainTabs.Length;i++){
+                int x=350+i*165;
+                bool selected=page==mainPages[i];
+                Box(x,10,157,40,selected?lime:card);
+                Txt(mainTabs[i],x+16,18,18,selected?BackColor:white);
+            }
+            Box(932,10,144,40,card);Txt("More  ▾",949,19,16,white);
+            ToolsBar();
+            if(page==6){DrawTrack();return;}
+            if(page==5&&a.live==null){DrawLog();return;}
+            if(a.live==null){
                 Txt(a.state.Text,25,75,21,white);
+                if(page==4){
+                    Box(24,147,1052,170,card);
+                    Txt("Drive your car to open its tune",45,174,24,white);
+                    Txt("Enable Car Dash in Forza and enter Free Roam. Apex will load the tune for the detected car.",45,224,17,muted);
+                    return;
+                }
                 Body();
                 for(int i=0;i<4;i++){
                     int x=i%2==0?24:748,y=i<2?147:375;
