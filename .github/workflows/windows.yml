@@ -25,7 +25,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path package | Out-Null
-          Copy-Item ApexLive.exe,FH6-Tuner.html,README.md package
+          Copy-Item ApexLive.exe,FH6-Tuner.html,README.md,Cars-LICENSE.txt,Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.WinForms.dll,WebView2Loader.dll package
           Get-FileHash package/ApexLive.exe -Algorithm SHA256
       - uses: actions/upload-artifact@v4
         with:
@@ -39,3 +39,4 @@ jobs:
           path: preview*.png
           if-no-files-found: error
           retention-days: 14
+

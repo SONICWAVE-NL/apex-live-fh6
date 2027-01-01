@@ -23,18 +23,18 @@ using System.Diagnostics;
  
  }
  void SelectCar(string name){
- SaveRun();run="";folder="";Reset();id=name;car.Text=name;
+ SaveRun();run="";folder="";Reset();id=name;model=Model(id);car.Text=name;
  folder=Path.Combine(root,name.Replace("     /     "," - "));targets=LoadTargets();
  try{Directory.CreateDirectory(folder);
  if(!Directory.EnumerateFiles(folder,"Tune *.txt").Any())File.WriteAllText(Path.Combine(folder,"Tune "+Stamp()+" baseline.txt"),DefaultSheet());
  }catch(Exception e){Problem(e);}
  StartRun();
  }
- void StartRun(){baseline=targets==null?"":String.Join("\r\n",fields.Select((key,i)=>key+"="+targets[i]));run=folder==""?"":Path.Combine(folder,"Test "+Stamp()+"-"+Guid.NewGuid().ToString("N").Substring(0,4)+".txt");lastAdvice="";SaveRun();}
+ void StartRun(){linkedBuild=folder==""?"":ReadBuild(folder);baseline=targets==null?"":String.Join("\r\n",fields.Select((key,i)=>key+"="+targets[i]));run=folder==""?"":Path.Combine(folder,"Test "+Stamp()+"-"+Guid.NewGuid().ToString("N").Substring(0,4)+".txt");lastAdvice="";SaveRun();}
  void SaveRun(){
  if(run=="")return;
  try{
- FlushTrace();string body=id+"\r\nSaved targets: "+Path.GetFileName(Directory.GetFiles(folder,"Settings *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\nLatest sheet at save: "+Path.GetFileName(Directory.GetFiles(folder,"Tune *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\n"+"\r\n"+DateTime.Now.ToString("s")+"   /   "+(frames>=600?"TESTED":"Collecting")+"\r\n"+stats.Text.Replace("\n","\r\n")+"\r\n"+advice.Text.Replace("\n","\r\n")+FindingsReport();
+ FlushTrace();string body=model+"\r\n"+id+"\r\nSaved targets: "+Path.GetFileName(Directory.GetFiles(folder,"Settings *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\nLatest sheet at save: "+Path.GetFileName(Directory.GetFiles(folder,"Tune *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\n"+"\r\n"+DateTime.Now.ToString("s")+"   /   "+(frames>=600?"TESTED":"Collecting")+"\r\n"+stats.Text.Replace("\n","\r\n")+"\r\n"+advice.Text.Replace("\n","\r\n")+FindingsReport()+"\r\n\r\nCalculator draft at start (unverified)\r\n"+linkedBuild;
  string tmp=run+".tmp";File.WriteAllText(tmp,body);
  if(File.Exists(run))File.Replace(tmp,run,null);else File.Move(tmp,run);
  if(frames>=600&&step!=0&&lastAdvice!=reason){
@@ -47,7 +47,7 @@ using System.Diagnostics;
  ComboBox cars=new ComboBox{Left=18,Top=18,Width=540,DropDownStyle=ComboBoxStyle.DropDownList};
  ListBox files=new ListBox{Left=18,Top=103,Width=310,Height=416,HorizontalScrollbar=true};
  TextBox sheet=new TextBox{Left=344,Top=103,Width=485,Height=416,Multiline=true,ScrollBars=ScrollBars.Vertical,BackColor=Color.FromArgb(32,38,49),ForeColor=Color.White};
- Label help=new Label{Left=18,Top=60,Width=805,Height=42,Text="Select a tune to edit. Saving creates a new version. Double-click a screen to view it.\nTest files show samples and advice. Plans are suggestions."};
+ Label help=new Label{Left=18,Top=60,Width=805,Height=42,Text="Calculator draft updates automatically. Build files are snapshots. Select a Tune file to edit.\nTest files show samples and advice. Plans are suggestions."};
  Button save=new Button{Text="Save tune version",Left=344,Top=532,Width=195,Height=38,FlatStyle=FlatStyle.Flat,ForeColor=green};
  Button open=new Button{Text="Open files",Left=600,Top=14,Width=215,Height=34,FlatStyle=FlatStyle.Flat};
  Button refresh=new Button{Text="Refresh list",Left=18,Top=532,Width=160,Height=38,FlatStyle=FlatStyle.Flat};
@@ -70,7 +70,7 @@ using System.Diagnostics;
  foreach(string file in Directory.GetFiles(dir).Where(x=>x.EndsWith(".txt")||x.EndsWith(".png")).OrderByDescending(x=>Path.GetFileName(x).StartsWith("Tune ")).ThenByDescending(x=>x))files.Items.Add(Path.GetFileName(file));
  if(files.Items.Count>0)files.SelectedIndex=0;
  };
- cars.SelectedIndexChanged+=delegate{if(changing)return;if(!discard()){changing=true;cars.SelectedItem=Path.GetFileName(dir);changing=false;return;}dirty=false;dir=Path.Combine(root,cars.Text);reload();};
+ cars.SelectedIndexChanged+=delegate{if(changing)return;if(!discard()){changing=true;cars.SelectedItem=Path.GetFileName(dir);changing=false;return;}dirty=false;dir=Path.Combine(root,(string)cars.SelectedItem);reload();};
  attach.Click+=delegate{
  if(dir==""||!discard())return;
  using(OpenFileDialog dlg=new OpenFileDialog{Filter="Screenshots|*.png;*.jpg;*.jpeg",Multiselect=true}){
@@ -83,10 +83,10 @@ using System.Diagnostics;
  files.DoubleClick+=delegate{if(files.Text.EndsWith(".png"))Process.Start(Path.Combine(dir,files.Text));};
  save.Click+=delegate{try{File.WriteAllText(Path.Combine(dir,"Tune "+Stamp()+".txt"),sheet.Text);dirty=false;reload();}catch(Exception ex){MessageBox.Show(ex.Message);}};
  w.FormClosing+=delegate(object s,FormClosingEventArgs e){e.Cancel=!discard();};
- foreach(string d in Directory.GetDirectories(root).OrderByDescending(x=>Directory.GetLastWriteTime(x)))cars.Items.Add(Path.GetFileName(d));
+ cars.FormattingEnabled=true;cars.Format+=delegate(object src,ListControlConvertEventArgs ev){string key=Convert.ToString(ev.ListItem);ev.Value=Model(key)+"   /   "+key;};foreach(string d in Directory.GetDirectories(root).OrderByDescending(x=>Directory.GetLastWriteTime(x)))cars.Items.Add(Path.GetFileName(d));
  if(cars.Items.Count>0)cars.SelectedIndex=Math.Max(0,cars.Items.IndexOf(Path.GetFileName(folder)));
  else help.Text="No cars recorded yet. Enable Data Out, drive in FH6, then reopen Garage.";
- w.ShowDialog(this);
+ w.ShowDialog(scope);
  }}catch(Exception ex){Problem(ex);}
  }
 }
@@ -113,12 +113,12 @@ partial class Apex:Form {
  advice=Line("",358,13,80,Color.White);
  Line("Apply the suggested clicks in Custom Tuning, then reset the run.",439,10,38,Color.LightSteelBlue);
  Btn("Reset run",24,293,delegate{Reset();});
- Btn("Base tunes",336,146,delegate{try{Process.Start(System.IO.Path.Combine(Application.StartupPath,"FH6-Tuner.html"));}catch{action.Text="Keep FH6-Tuner.html beside ApexLive.exe."; }});
+ 
  Btn("Always on top: off",496,218,delegate(object s,EventArgs e){TopMost=!TopMost;((Button)s).Text="Always on top: "+(TopMost?"on":"off");});
  action=Line("",540,10,70,Color.LightSteelBlue);
  state.TextChanged+=delegate{Text="Apex Live  /  "+state.Text;};SetupGarage(test);Line("Garage   /   Runs save automatically. Edit a tune or attach your tuning screenshots.",612,10,38,green);Reset();if(test)return;
  try{udp=new UdpClient(new IPEndPoint(IPAddress.Loopback,5300));}catch(SocketException){state.Text="Port 5300 unavailable. Close other listeners and restart.";return;}
- tick.Interval=50;tick.Tick+=delegate{Poll();if(scope!=null&&!scope.IsDisposed)scope.Invalidate();};tick.Start();Shown+=delegate{OpenScope();};
+ tick.Interval=50;tick.Tick+=delegate{Poll();if(scope!=null&&!scope.IsDisposed)scope.Invalidate();};tick.Start();
  }
  void Reset(){SaveRun();ClearFindings();frames=corners=push=loose=fullF=fullR=power=spin=0;action.Text="Read-only telemetry. Verify each change on the same road.\nUse Reset run after each change. The app cannot see which slider is selected.";Recommend();StartRun();}
  protected override void OnFormClosing(FormClosingEventArgs e){SaveRun();if(udp!=null)udp.Close();base.OnFormClosing(e);}
@@ -165,7 +165,7 @@ partial class Apex:Form {
  static void Put(byte[] p,int i,float x){BitConverter.GetBytes(x).CopyTo(p,i);}
  [STAThread] static void Main(string[] args){
  Application.EnableVisualStyles();
- if(args.Length==0){Application.Run(new Apex(false));return;}
+ if(args.Length==0){using(var controller=new Apex(false)){controller.scope=new Scope(controller);Application.Run(controller.scope);controller.tick.Stop();controller.SaveRun();if(controller.udp!=null)controller.udp.Close();}return;}
  using(Apex a=new Apex(true))
  using(UdpClient receiver=new UdpClient(new IPEndPoint(IPAddress.Loopback,0)))
  using(UdpClient sender=new UdpClient()){
@@ -183,10 +183,11 @@ partial class Apex:Form {
  if(a.step!=new[]{-5,-5,-3,2,0}[k])Environment.Exit(1);
  p[212]=1;a.Read(p);if(a.frames!=1)Environment.Exit(2);
  }
- a.SaveRun();if(Directory.GetDirectories(a.root).Length!=2||Directory.GetFiles(a.root,"Tune *.txt",SearchOption.AllDirectories).Length!=2||Directory.GetFiles(a.root,"Plan *.txt",SearchOption.AllDirectories).Length<4||Directory.GetFiles(a.root,"Test *.txt",SearchOption.AllDirectories).Count(f=>File.ReadAllText(f).Contains("TESTED"))<5)Environment.Exit(3);a.TestScope();Console.WriteLine("Passed");
+ a.SaveRun();if(Directory.GetDirectories(a.root).Length!=2||Directory.GetFiles(a.root,"Tune *.txt",SearchOption.AllDirectories).Length!=2||Directory.GetFiles(a.root,"Plan *.txt",SearchOption.AllDirectories).Length<4||Directory.GetFiles(a.root,"Test *.txt",SearchOption.AllDirectories).Count(f=>File.ReadAllText(f).Contains("TESTED"))<5)Environment.Exit(3);a.TestScope();a.TestLink();Console.WriteLine("Passed");
  }
  }
 }
+
 
 
 

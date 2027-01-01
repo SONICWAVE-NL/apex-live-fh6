@@ -95,11 +95,11 @@ partial class Apex {
         Color lime=Color.FromArgb(190,249,83), muted=Color.FromArgb(161,179,201), white=Color.White, cyan=Color.FromArgb(102,212,246), amber=Color.FromArgb(255,195,79),red=Color.FromArgb(255,100,107),card=Color.FromArgb(26,35,48);
         public Scope(Apex owner){
             a=owner;Text="Apex Live    /    1 Wheels    2 Dynamics    3 Run    4 Surface    5 Tune    6 Log    S Edit    T Pin    Esc Close";
-            DoubleBuffered=true;BackColor=Color.FromArgb(12,18,27);ClientSize=new Size(1100,720);
+            DoubleBuffered=true;BackColor=Color.FromArgb(12,18,27);ClientSize=new Size(1100,780);
             MinimumSize=new Size(630,450);StartPosition=FormStartPosition.CenterScreen;
             Rectangle area=Screen.PrimaryScreen.WorkingArea;
-            ClientSize=new Size(Math.Min(1100,area.Width-40),Math.Min(720,area.Height-60));
-            KeyDown+=delegate(object sender,KeyEventArgs e){
+            ClientSize=new Size(Math.Min(1100,area.Width-40),Math.Min(780,area.Height-60));
+            Resize+=delegate{PositionCalculator();};KeyDown+=delegate(object sender,KeyEventArgs e){
                 if(e.KeyCode>=Keys.D1&&e.KeyCode<=Keys.D6)page=e.KeyValue-49;
                 if(e.KeyCode==Keys.S)a.SettingsWindow();
                 if(e.KeyCode==Keys.T)TopMost=!TopMost;
@@ -107,8 +107,11 @@ partial class Apex {
                 Invalidate();
             };
             MouseWheel+=delegate(object src,MouseEventArgs ev){if(page==5)Scroll(Math.Sign(ev.Delta)*3);};MouseDown+=delegate(object sender,MouseEventArgs e){
-                float scale=Math.Min(ClientSize.Width/1100f,ClientSize.Height/720f);
-                float y=(e.Y-(ClientSize.Height-scale*720)/2)/scale,x=(e.X-(ClientSize.Width-scale*1100)/2)/scale;
+                float scale=Math.Min(ClientSize.Width/1100f,ClientSize.Height/780f);
+                float y=(e.Y-(ClientSize.Height-scale*780)/2)/scale,x=(e.X-(ClientSize.Width-scale*1100)/2)/scale;
+                if(y>=724&&y<=770&&x>=548&&x<1076){
+                    if(x<724)a.Reset();else if(x<900)a.Garage();else Calculator();return;
+                }
                 if(y>=636&&y<=711){page=5;offset=0;Invalidate();return;}
                 if(a.live!=null&&y>=131&&y<166){
                     if(page==4&&x>=710&&x<885)a.SettingsWindow();
@@ -117,7 +120,7 @@ partial class Apex {
                 }
                 if(y<0||y>58||x<320||x>=1076)return;
                 int hit=(int)((x-320)/108);
-                if(hit<6)page=hit;else TopMost=!TopMost;
+                if(hit<6){CloseCalc();page=hit;}else TopMost=!TopMost;
                 Invalidate();
             };
         }
@@ -220,13 +223,13 @@ partial class Apex {
         }
         protected override void OnPaint(PaintEventArgs e){
             g=e.Graphics;g.Clear(BackColor);
-            float scale=Math.Min(ClientSize.Width/1100f,ClientSize.Height/720f);
-            g.TranslateTransform((ClientSize.Width-1100*scale)/2,(ClientSize.Height-720*scale)/2);g.ScaleTransform(scale,scale);
+            float scale=Math.Min(ClientSize.Width/1100f,ClientSize.Height/780f);
+            g.TranslateTransform((ClientSize.Width-1100*scale)/2,(ClientSize.Height-780*scale)/2);g.ScaleTransform(scale,scale);
             g.SmoothingMode=SmoothingMode.AntiAlias;
             Txt("///  APEX     /     TELEMETRY",23,16,20,lime);
             string[] tabs={"1   Wheels","2   Dynamics","3   Run","4  Surface","5   Tune","6   Log",TopMost?"T   Pinned":"T   Pin"};
             for(int i=0;i<7;i++){Box(320+108*i,10,103,39,i==page?lime:card);Txt(tabs[i],327+108*i,19,14,i==page?BackColor:white);}
-            if(a.live==null){
+            ToolsBar();if(a.live==null){
                 Txt(a.state.Text,25,75,21,white);
                 Body();
                 for(int i=0;i<4;i++){
@@ -240,7 +243,9 @@ partial class Apex {
                 Txt("Waiting for the first driving sample. Leave the game menu and enter Free Roam.",25,612,20,white);
                 Txt("Car Dash   /   127.0.0.1   /   UDP 5300",25,655,17,cyan);return;
             }
-            Txt(demo?"SIMULATED    /    ROAD TEST":a.paused?"PAUSED   /   LAST SAMPLE":"LIVE   /   "+a.id,24,76,16,a.paused?amber:cyan);
+            string caption=demo?"SIMULATED   /   ROAD TEST":a.model;
+            Txt(caption.Length>48?caption.Substring(0,46)+"…":caption,24,57,caption.Length>36?14:18,white);
+            Txt((a.paused?"PAUSED":"LIVE")+"   /   "+a.id,24,86,14,a.paused?amber:cyan);
             Txt((V(256)*3.6).ToString("0")+" km/h",449,66,29,white);
             Txt("G "+a.live[319],635,66,29,white);
             Txt(V(16).ToString("0")+" rpm",758,66,29,white);
@@ -270,10 +275,10 @@ partial class Apex {
             if(page==4)DrawTune();if(page==5)DrawLog();Footer();
         }
         public void Preview(){demo=true;
-            FormBorderStyle=FormBorderStyle.None;ClientSize=new Size(1100,720);
-            using(Bitmap img=new Bitmap(1100,720)){
+            FormBorderStyle=FormBorderStyle.None;ClientSize=new Size(1100,780);
+            using(Bitmap img=new Bitmap(1100,780)){
                 for(page=0;page<6;page++){
-                    using(Graphics gr=Graphics.FromImage(img))OnPaint(new PaintEventArgs(gr,new Rectangle(0,0,1100,720)));img.Save("preview"+page+".png");
+                    using(Graphics gr=Graphics.FromImage(img))OnPaint(new PaintEventArgs(gr,new Rectangle(0,0,1100,780)));img.Save("preview"+page+".png");
                 }
             }
         }
@@ -296,9 +301,10 @@ partial class Apex {
         if(!File.Exists(Path.ChangeExtension(run,"csv"))||!File.ReadAllText(run).Contains("Front compression"))throw new Exception("Run persistence failed");
         using(var view=new Scope(this))view.Preview();
         Reset();if(events.Count!=0||current.Count!=0)throw new Exception("Reset failed");
-        Read(new byte[324]);if(!paused)throw new Exception("Pause failed");live=null;using(var view=new Scope(this))using(var img=new Bitmap(1100,720)){view.DrawToBitmap(img,new Rectangle(0,0,1100,720));img.Save("preview-waiting.png");}
+        Read(new byte[324]);if(!paused)throw new Exception("Pause failed");live=null;using(var view=new Scope(this))using(var img=new Bitmap(1100,780)){view.DrawToBitmap(img,new Rectangle(0,0,1100,780));img.Save("preview-waiting.png");}
     }
 }
+
 
 
 

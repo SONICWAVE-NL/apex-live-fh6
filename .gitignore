@@ -7,3 +7,6 @@ Garage/
 *.jpg
 *.jpeg
 *.txt
+
+packages/
+*.dll

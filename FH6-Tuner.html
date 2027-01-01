@@ -59,4 +59,37 @@ $('car').onsubmit=e=>{e.preventDefault();persist([Object.fromEntries(fields.map(
 $('load').onclick=()=>{let s=db[+$('garage').value];fields.forEach(x=>x.value=s[x.id]);imperial=$('units').selectedIndex===1;$('issue').selectedIndex=0;render()}
 $('remove').onclick=()=>{if(confirm('Delete this saved setup?'))persist(db.filter((_,i)=>i!==+$('garage').value))}
 $('car').oninput=()=>{$('status').textContent='';render()};$('issue').onchange=render;list();render()
+if(window.chrome && window.chrome.webview){
+  const host=window.chrome.webview
+  $('garage').closest('section').hidden=true
+  $('save').textContent='Save build version'
+  $('model').readOnly=true
+  $('drive').disabled=true
+  $('mass').value=$('front').value=''
+  $('mass').placeholder='Required'
+  $('front').placeholder='Required'
+  $('bar').nextElementSibling.nextElementSibling.textContent='Enter the upgraded weight and front percentage from FH6. Valid changes autosave to this car.'
+  const sync=version=>{
+    if(!$('car').checkValidity())return
+    const values=Object.fromEntries(fields.map(x=>[x.id,x.value]))
+    const summary=[$('eventName').textContent,$('results').innerText,$('gear').textContent].join('\r\n')
+    host.postMessage(JSON.stringify({save:version?'version':'draft',inputs:JSON.stringify(values),summary}))
+  }
+  host.addEventListener('message',e=>{
+    if(typeof e.data==='string'){$('status').textContent=e.data;return}
+    const car=e.data
+    const draft=JSON.parse(car.draft)
+    fields.forEach(x=>{if(typeof draft[x.id]==='string')x.value=draft[x.id]})
+    $('model').value=car.model
+    $('drive').value=car.drive
+    imperial=$('units').selectedIndex===1
+    document.querySelector('h1').textContent=car.model
+    document.querySelector('h1 + p').textContent=car.identity+'   ·   Garage linked. Reset run to test the saved proposal.'
+    render()
+  })
+  $('car').oninput=()=>{render();sync(false)}
+  $('car').onsubmit=e=>{e.preventDefault();sync(true)}
+  host.postMessage('ready')
+}
 </script></html>
+
