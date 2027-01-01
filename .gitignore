@@ -1,0 +1,9 @@
+*.exe
+*.pdb
+*.zip
+test-*/
+Garage/
+*.png
+*.jpg
+*.jpeg
+*.txt
