@@ -25,5 +25,6 @@ document.title='BRIDGE_PASS'
 $page=(Get-Content FH6-Tuner.html -Raw).Replace('<script>',"$start<script>").Replace('</html>',"$end</html>")
 $page | Set-Content -Encoding utf8 bridge-check.html
 $url=([uri](Resolve-Path bridge-check.html).Path).AbsoluteUri
-$out=& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-first-run "--user-data-dir=$env:RUNNER_TEMP\test-edge" --dump-dom $url 2>$null
+$out=& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-first-run "--user-data-dir=$env:RUNNER_TEMP\test-edge" --dump-dom $url 2>$null | Out-String
 if(!($out -match '<title>BRIDGE_PASS</title>')){throw 'Calculator browser bridge failed'}
+
