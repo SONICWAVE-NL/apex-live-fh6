@@ -1,0 +1,41 @@
+name: Windows development build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test synthetic telemetry and garage storage
+        shell: cmd
+        run: call build.cmd test
+      - name: Compile desktop application
+        shell: cmd
+        run: call build.cmd
+      - name: Prepare development package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path package | Out-Null
+          Copy-Item ApexLive.exe,FH6-Tuner.html,README.md package
+          Get-FileHash package/ApexLive.exe -Algorithm SHA256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ApexLive-Windows
+          path: package/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Simulated-telemetry-previews
+          path: preview*.png
+          if-no-files-found: error
+          retention-days: 14

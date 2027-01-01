@@ -2,7 +2,7 @@
 
 An unofficial Windows companion for Forza Horizon 6. It listens to local Car Dash telemetry, tracks tests by car, and suggests one road-grip adjustment at a time. The standalone HTML calculator also provides event-specific starting points.
 
-**Build status** — The simulated UDP and garage tests passed. Sophos Home flagged local Windows GUI builds as Generic ML PUA, including a build without keyboard automation. The cause is unresolved. This repository distributes source only. Keep security protections enabled. The updated garage has not been validated in a live game.
+**Build status** — The simulated UDP and garage tests passed. Sophos Home flagged local Windows GUI builds as Generic ML PUA, including a build without keyboard automation. The cause is unresolved. GitHub Actions produces unsigned development artifacts. Keep security protections enabled. The updated garage has not been validated in a live game.
 
 ## What it does
 
@@ -14,6 +14,12 @@ An unofficial Windows companion for Forza Horizon 6. It listens to local Car Das
 - Includes an offline calculator for road, high speed, rally, drag and drift setups with unit conversion and final drive estimates.
 
 The published app is read-only toward the game. It cannot retrieve your installed slider values, change the car while driving, apply settings, or save an in-game tune. The calculator uses browser storage separately from the desktop garage.
+
+## GitHub development builds
+
+[Windows development builds](https://github.com/SONICWAVE-NL/apex-live-fh6/actions/workflows/windows.yml) run on GitHub-hosted Windows runners for pushes, pull requests and manual runs. The runner tests simulated telemetry and garage storage before compiling the app. No local build or automatic installation is needed.
+
+Open a successful run to find **ApexLive-Windows** and **Simulated-telemetry-previews** under Artifacts. GitHub retains these for 14 days. The desktop package contains ApexLive.exe, FH6-Tuner.html and this README. The build log shows the executable SHA-256. These unsigned builds are experimental. A passing test run does not resolve antivirus detections or verify a live game connection.
 
 ## Getting started
 
@@ -58,3 +64,4 @@ Green indicates normal readings under the example thresholds. Amber means watch 
 Car Dash supplies one temperature per tire. It omits tire pressure, wear, alignment settings and the installed tune. Pressure targets are user entries shared across each axle. The setup editor stores local targets separately from the freeform Tune sheets. It does not write to FH6.
 
 [Telemetry.cs](Telemetry.cs) implements the display and settings editor. The test command renders four simulated previews named preview0.png through preview3.png. The desktop telemetry build also triggered Sophos Generic ML PUA locally, so only synthetic rendering and packet tests have been verified.
+
