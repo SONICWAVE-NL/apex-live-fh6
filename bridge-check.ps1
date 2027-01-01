@@ -82,7 +82,7 @@ get('v7').parentNode.querySelector('button').click()
 get('speedUnit').value='mph';get('speedUnit').onchange()
 if(!get('gearResult').textContent.includes('0.96'))throw Error('Unit conversion failed')
 get('speedUnit').value='km/h';get('speedUnit').onchange()
-get('feedback').textContent='Simulated road test';document.title='TUNE_PASS'
+if(get('actualSpeed').value!=='150'||get('goalSpeed').value!=='160')throw Error('Unit drift');get('feedback').textContent='Simulated road test';document.title='TUNE_PASS'
 </script>
 "@
 $page=(Get-Content Tune.html -Raw).Replace('<script>',"$stub<script>").Replace('</html>',"$check</html>")
@@ -95,3 +95,6 @@ if(!($out -match '<title>TUNE_PASS</title>')){throw 'Tune editor test failed'}
 
 
 
+
+$page.Replace("document.title='TUNE_PASS'","document.title='TUNE_PASS';get('reports').open=true") | Set-Content -Encoding utf8 bridge-check.html
+& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-first-run "--user-data-dir=$env:RUNNER_TEMP\test-edge" --window-size=1100,760 "--screenshot=$PWD\preview-reports.png" $url 2>$null | Out-Null

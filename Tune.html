@@ -162,7 +162,7 @@ function showReports(){
    const old=values[k]==null?NaN:Number(values[k])
    const label=data.keys[k]
    if(match)add('p','The test also suggests '+label+' '+match.from+' → '+match.to+'. Review the test card before changing it.')
-   else if(k===2)add('p','Use your measured speed at redline in the calculator.')
+   else if(k===2)add('p','Use the gear calculator below. Enter the speed at redline from FH6.')
    else if(locks[k])add('p',label+' is locked. No adjustment proposed.')
    else if($('discipline').selectedIndex===1&&k!==31&&k!==22&&k!==23)add('p','Drift practice is on. No road-grip adjustment proposed.')
    else if(!Number.isFinite(old))add('p','Enter your current '+label+' to see a trial value.')
@@ -189,7 +189,7 @@ function showReports(){
  }
 }
 $('problem').replaceChildren(...problems.map((s,i)=>new Option(s[0],i)))
-$('problem').onchange=reportControls;reportControls()
+$('reports').ontoggle=()=>{if(data&&$('reports').open)showReports()};$('problem').onchange=reportControls;reportControls()
 $('addReport').onclick=()=>{
  if(!data)return
  const problem=+$('problem').value,phase=+$('phase').value,note=$('reportNote').value.trim()
@@ -200,7 +200,7 @@ $('addReport').onclick=()=>{
 function renderGear(){
  const k=draftGear.field
  $('gearField').value=String(k);$('speedUnit').value=draftGear.unit
- $('actualSpeed').value=draftGear.current;$('goalSpeed').value=draftGear.goal
+ if(document.activeElement!==$('actualSpeed'))$('actualSpeed').value=draftGear.current;if(document.activeElement!==$('goalSpeed'))$('goalSpeed').value=draftGear.goal
  const now=+draftGear.current,goal=+draftGear.goal,old=+values[k],target=Math.round(old*now/goal*100)/100
  const out=$('gearResult'),apply=$('applyGear')
  apply.disabled=true;$('gearBars').replaceChildren()
@@ -209,14 +209,16 @@ function renderGear(){
  const speed=target>0?now*old/target:0
  if(target<.1||target>20||!Number.isFinite(target)){out.textContent='Check your speeds. The result is outside the calculator range.';return}
  const crossed=k>2&&((k>3&&+values[k-1]>0&&target>=+values[k-1])||(k<12&&+values[k+1]>0&&target<=+values[k+1]))
- out.textContent=data.keys[k]+'   '+old.toFixed(2)+' → '+target.toFixed(2)+'  ·  '+speed.toFixed(1)+' '+draftGear.unit+' at redline'
+ out.textContent='Speed target • '+data.keys[k]+'   '+old.toFixed(2)+' → '+target.toFixed(2)+'  ·  '+speed.toFixed(1)+' '+draftGear.unit+' at redline'
  if(locks[k])out.textContent+=' • Locked'
  else if(crossed)out.textContent+=' • Would overlap another gear. Adjust your target.'
  else if(old===target)out.textContent+=' • No change needed'
  else apply.disabled=false
+ const other=(data.checklist?.cards||data.proposal.cards||[]).find(c=>c.field===k&&c.to&&+c.to!==target)
+ if(other&&!apply.disabled)out.textContent+=' • The grip test suggests '+other.to+' for traction. Choose one goal per test.'
  apply.onclick=()=>{
   if(apply.disabled)return
-  values[k]=target.toFixed(2);draftGear.current=String(+speed.toFixed(4));changed();draw()
+  values[k]=target.toFixed(2);draftGear.current=String(+speed.toFixed(3));draftGear.original=null;changed();draw()
   $('feedback').textContent='Ratio copied to your draft. Set it in FH6, then save and retest.'
  }
  const ref=k===2?values.reduce((n,x,i)=>i>=3&&+x>0?i:n,0):k
@@ -236,14 +238,19 @@ function renderGear(){
  }
 }
 $('gearField').replaceChildren(...Array.from({length:11},(_,i)=>new Option(i?'Gear '+i:'Final drive',i+2)))
-$('gearField').onchange=()=>{draftGear.field=+$('gearField').value;draftGear.current=draftGear.goal='';renderGear()}
+$('gearField').onchange=()=>{draftGear.field=+$('gearField').value;draftGear.current=draftGear.goal='';draftGear.original=null;renderGear()}
 $('speedUnit').onchange=()=>{
  const factor=$('speedUnit').value==='mph'?1/1.609344:1.609344
- for(const key of ['current','goal'])if(draftGear[key])draftGear[key]=String(+(+draftGear[key]*factor).toFixed(3))
+ if(draftGear.original){
+  Object.assign(draftGear,draftGear.original);draftGear.original=null
+ }else{
+  draftGear.original={current:draftGear.current,goal:draftGear.goal}
+  for(const key of ['current','goal'])if(draftGear[key])draftGear[key]=String(+(+draftGear[key]*factor).toFixed(3))
+ }
  draftGear.unit=$('speedUnit').value;renderGear()
 }
 for(const id of ['actualSpeed','goalSpeed'])$(id).oninput=()=>{
- draftGear.current=$('actualSpeed').value;draftGear.goal=$('goalSpeed').value;renderGear()
+ draftGear.original=null;draftGear.current=$('actualSpeed').value;draftGear.goal=$('goalSpeed').value;renderGear()
 }
 
 function limits(i){
@@ -381,7 +388,7 @@ function update(d){
    }
   }
  }
- markRows=marks;marks();if(d.init||d.finished||$('reports').open)showReports()
+ markRows=marks;marks();if(d.init||d.finished)showReports()
  for(const text of d.comparison||[]){const node=document.createElement('div');node.textContent=text;$('comparison').append(node)}
  $('caption').textContent=actionable?(review?'Try one change in FH6. Tick it when done.':'Finish the test to save changes.'):show?'No setting has enough evidence for a change.':'Drive above 35 km/h. Include braking, corners and acceleration.'
  if(show){
@@ -399,7 +406,7 @@ function update(d){
    const add=(tag,text)=>{let el=document.createElement(tag);el.textContent=text;card.append(el);return el}
    const gear=c.field>=3&&c.field<=12
    const setting=c.field===34?'Rear acceleration':c.field===32?'Front acceleration':c.setting
-   add('small',gear?'OPTIONAL TEST • LIMITED EVIDENCE':j===0?'TEST FIRST':'ALTERNATIVE TEST')
+   add('small',gear?'TRACTION TEST • LIMITED EVIDENCE':j===0?'TEST FIRST':'ALTERNATIVE TEST')
    if(reports.some(r=>reportField(r)===c.field))add('small','Matches a setting in your report')
    add('h3',sections[group(c.field)]+'  ›  '+setting)
    const nums=add('div','');nums.className='numbers'
