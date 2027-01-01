@@ -245,12 +245,13 @@ partial class Apex {
         if(targets[0]!="28"||targets[1]!="29"||targets[3]!=null||step!=2)throw new Exception("Test failed");
         if(!current.ContainsKey("Front compression")||!current.ContainsKey("FL high combined slip")||events.Count<2||Proposed(18,"24","-0.5")!="23.5")throw new Exception("Findings test failed");
         SaveRun();
-        if(!File.Exists(Path.ChangeExtension(run,"csv"))||!File.ReadAllText(run).Contains("Front compression"))throw new Exception("Run persistence failed");
+        if(!File.Exists(Path.ChangeExtension(run,"csv"))||!File.ReadAllText(run).Contains("Front suspension nearly bottomed out"))throw new Exception("Run persistence failed");
         using(var view=new Scope(this))view.Preview();
         Reset();if(events.Count!=0||current.Count!=0)throw new Exception("Reset failed");
         Read(new byte[324]);if(!paused)throw new Exception("Pause failed");live=null;using(var view=new Scope(this))using(var img=new Bitmap(1100,780)){view.DrawToBitmap(img,new Rectangle(0,0,1100,780));img.Save("preview-waiting.png");}
     }
 }
+
 
 
 
