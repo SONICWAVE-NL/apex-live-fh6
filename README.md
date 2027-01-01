@@ -38,3 +38,23 @@ Garage files live under `%LOCALAPPDATA%\ApexLive\Garage`. Use **Open files** for
 - [Packet layout reference](https://github.com/Tautellini/ForzaTuningAdvisor/blob/main/Docs/forza-data-format.md) documents the community-observed FH6 format.
 
 Apex Live is an independent project with no affiliation to Microsoft, Xbox, Playground Games or Forza.
+
+## Telemetry window
+
+Choose **Telemetry** on the main dashboard. Click the tabs or use the following shortcuts while the window has focus.
+
+| Key | View |
+| --- | --- |
+| 1 | Wheels shows four animated compression gauges, travel, temperature, combined slip, slip ratio, normalized lateral slip, wheel speed and manual pressure targets. |
+| 2 | Dynamics shows power, controls, chassis motion, race data, lap times and position. |
+| 3 | Run compares repeated symptoms against road-grip thresholds and shows sample counts. |
+| 4 | Surface shows kerb contact, puddle depth, surface rumble and raw assist signals. |
+| S | Setup saves a version of 37 manual targets for the detected build. Enter tire pressures in PSI or bar. Blank fields are allowed. Saving starts a fresh test on the current car. |
+| T | Toggle always on top. |
+| Esc | Close the telemetry window. |
+
+Green indicates normal readings under the example thresholds. Amber means watch and red means check. Travel thresholds are 90% and 98.5%, absolute slip thresholds are 0.8 and 1.1, and tire temperature thresholds are 100 and 115 °C. Temperatures below 60 °C appear blue. These heuristics vary with compound and event. A momentary red value does not establish a bad setup. Check the Run view for repeated symptoms.
+
+Car Dash supplies one temperature per tire. It omits tire pressure, wear, alignment settings and the installed tune. Pressure targets are user entries shared across each axle. The setup editor stores local targets separately from the freeform Tune sheets. It does not write to FH6.
+
+[Telemetry.cs](Telemetry.cs) implements the display and settings editor. The test command renders four simulated previews named preview0.png through preview3.png. The desktop telemetry build also triggered Sophos Generic ML PUA locally, so only synthetic rendering and packet tests have been verified.
