@@ -18,6 +18,9 @@ jobs:
       - name: Test synthetic telemetry and garage storage
         shell: cmd
         run: call build.cmd test
+      - name: Check embedded calculator messages in Edge
+        shell: pwsh
+        run: .\bridge-check.ps1
       - name: Compile desktop application
         shell: cmd
         run: call build.cmd
@@ -39,4 +42,5 @@ jobs:
           path: preview*.png
           if-no-files-found: error
           retention-days: 14
+
 

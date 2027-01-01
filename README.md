@@ -13,19 +13,19 @@ An unofficial Windows companion for Forza Horizon 6. It listens to local Car Das
 - Provides an editable starter sheet, versioned text files and optional screenshot attachments. The baseline is generic. Fill in actual values from the game. Saving a version preserves the earlier files.
 - Includes an offline calculator for road, high speed, rally, drag and drift setups with unit conversion and final drive estimates.
 
-The published app is read-only toward the game. It cannot retrieve your installed slider values, change the car while driving, apply settings, or save an in-game tune. The calculator uses browser storage separately from the desktop garage.
+The published app is read-only toward the game. It cannot retrieve your installed slider values, change the car while driving, apply settings, or save an in-game tune. Opening the HTML file separately still uses browser storage.
 
 ## GitHub development builds
 
 [Windows development builds](https://github.com/SONICWAVE-NL/apex-live-fh6/actions/workflows/windows.yml) run on GitHub-hosted Windows runners for pushes, pull requests and manual runs. The runner tests simulated telemetry and garage storage before compiling the app. No local build or automatic installation is needed.
 
-Open a successful run to find **ApexLive-Windows** and **Simulated-telemetry-previews** under Artifacts. GitHub retains these for 14 days. The desktop package contains ApexLive.exe, FH6-Tuner.html and this README. The build log shows the executable SHA-256. These unsigned builds are experimental. A passing test run does not resolve antivirus detections or verify a live game connection.
+Open a successful run to find **ApexLive-Windows** and **Simulated-telemetry-previews** under Artifacts. GitHub retains these for 14 days. Extract the whole package together, including the three WebView2 DLLs and catalog license. The build log shows the executable SHA-256. These unsigned builds are experimental. A passing test run does not resolve antivirus detections or verify a live game connection.
 
 ## Getting started
 
 Open **FH6-Tuner.html** in a browser to use the calculator without compiling anything.
 
-For the desktop source, use Windows with the .NET Framework 4.x C# compiler and Windows Forms. Review the build status above. From the project directory, run `build.cmd test` to exercise synthetic UDP packets and storage in a temporary test directory. Running `build.cmd` compiles the Windows application. Keep FH6-Tuner.html next to ApexLive.exe. Run only one listener on UDP 5300.
+For the desktop source, use 64-bit Windows with .NET Framework 4.8, NuGet CLI, Microsoft Edge WebView2 Runtime and Windows Forms. Review the build status above. From the project directory, run `build.cmd test` to exercise synthetic UDP packets and storage in a temporary test directory. Running `build.cmd` compiles the Windows application. Keep FH6-Tuner.html next to ApexLive.exe. Run only one listener on UDP 5300.
 
 1. In FH6, open Settings and find Data Out under HUD and Gameplay.
 2. Enable Data Out, set the address to 127.0.0.1 and port to 5300. Choose Car Dash if offered.
@@ -47,7 +47,7 @@ Apex Live is an independent project with no affiliation to Microsoft, Xbox, Play
 
 ## Telemetry window
 
-Choose **Telemetry** on the main dashboard. Click the tabs or use the following shortcuts while the window has focus.
+The dashboard opens directly. Click the tabs or use the following shortcuts while the window has focus.
 
 | Key | View |
 | --- | --- |
@@ -65,3 +65,11 @@ Car Dash supplies one temperature per tire. It omits tire pressure, wear, alignm
 
 [Telemetry.cs](Telemetry.cs) implements the display and settings editor. The test command renders four simulated previews named preview0.png through preview3.png. The desktop telemetry build also triggered Sophos Generic ML PUA locally, so only synthetic rendering and packet tests have been verified.
 
+
+## One window and a linked garage
+
+The bottom bar displays the local UDP connection, sample count, Reset run, Garage and Calculator. Open Calculator after driving a vehicle. Its car, performance index and drivetrain come from the connected build. Enter the weight and front percentage from the game. Valid edits automatically update the garage draft. Save build version keeps a separate snapshot. Choose a dashboard tab to leave the calculator. If you switch cars while editing, the calculator stays attached to the original build until reopened.
+
+Reset run after applying the desired changes manually in FH6. Each test keeps a copy of the calculator proposal at its start, separately from the saved numeric targets. This does not establish that the settings were applied in the game. The Tune and Log tabs show suggestions and threshold crossings. Test reports and sampled CSV files stay in the local garage. Selecting Garage and then Open files opens the current vehicle folder.
+
+Car names use [Martin Refseth’s FH6 ordinal catalog](https://gist.github.com/HDR/0659d1717bc61504bf83750628963f4f) under the [MIT license](Cars-LICENSE.txt). Unlisted models retain a numeric ID. Vehicles with the same model ID, PI and drivetrain share a garage entry.
