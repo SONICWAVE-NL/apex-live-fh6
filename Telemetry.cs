@@ -132,7 +132,7 @@ partial class Apex {
             Box(542,224,16,43,glass);Poly(glass,550,205,529,231,571,231);
             for(int i=0;i<4;i++){
                 int x=i%2==0?410:654,y=i<2?222:452;
-                float t=Clamp(V(68+i*4));Color c=Level(t,.9,.985);
+                float t=a.live==null?0:Clamp(V(68+i*4));Color c=a.live==null?muted:Level(t,.9,.985);
                 Box(x-3,y-3,42,96,Color.Black);Box(x,y,36,90,card);
                 Box(x,y+90-90*t,36,90*t,c);
                 for(int j=1;j<9;j++)Box(x,y+10*j,36,2,BackColor);
@@ -211,7 +211,20 @@ partial class Apex {
             Txt("///  APEX     /     TELEMETRY",23,16,20,lime);
             string[] tabs={"1   Wheels","2   Dynamics","3   Run","4  Surface","S   Setup",TopMost?"T   Pinned":"T   Pin"};
             for(int i=0;i<6;i++){Box(430+108*i,10,103,39,i==page?lime:card);Txt(tabs[i],437+108*i,19,14,i==page?BackColor:white);}
-            if(a.live==null){Txt(a.state.Text,25,100,21,white);Txt("Drive in FH6 to begin. Car Dash   /   127.0.0.1   /   UDP 5300",25,156,18,muted);return;}
+            if(a.live==null){
+                Txt(a.state.Text,25,75,21,white);
+                Body();
+                for(int i=0;i<4;i++){
+                    int x=i%2==0?24:748,y=i<2?147:375;
+                    Box(x,y,328,215,card);
+                    Txt(new[]{"FRONT LEFT","FRONT RIGHT","REAR LEFT","REAR RIGHT"}[i],x+16,y+18,16,cyan);
+                    Txt("Travel       — %",x+16,y+60,20,muted);
+                    Txt("Tire temp   — °C",x+16,y+103,20,muted);
+                    Txt("Slip            —",x+16,y+146,20,muted);
+                }
+                Txt("Waiting for the first driving sample. Leave the game menu and enter Free Roam.",25,612,20,white);
+                Txt("Car Dash   /   127.0.0.1   /   UDP 5300",25,655,17,cyan);return;
+            }
             Txt(demo?"SIMULATED    /    ROAD TEST":a.paused?"PAUSED   /   LAST SAMPLE":"LIVE   /   "+a.id,24,76,16,a.paused?amber:cyan);
             Txt((V(256)*3.6).ToString("0")+" km/h",449,66,29,white);
             Txt("G "+a.live[319],635,66,29,white);
@@ -265,8 +278,9 @@ partial class Apex {
         targets=LoadTargets();
         if(targets[0]!="28"||targets[1]!="29"||targets[3]!=null||step!=2)throw new Exception("Test failed");
         using(var view=new Scope(this))view.Preview();
-        Read(new byte[324]);if(!paused)throw new Exception("Pause failed");
+        Read(new byte[324]);if(!paused)throw new Exception("Pause failed");live=null;using(var view=new Scope(this))using(var img=new Bitmap(1100,720)){view.DrawToBitmap(img,new Rectangle(0,0,1100,720));img.Save("preview-waiting.png");}
     }
 }
+
 
 

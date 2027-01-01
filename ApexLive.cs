@@ -19,7 +19,7 @@ using System.Diagnostics;
  
  if(test)root=Path.Combine(Application.StartupPath,"test-"+Guid.NewGuid().ToString("N"));
  try{Directory.CreateDirectory(root);}catch(Exception e){Problem(e);}
- Button g=Btn("Garage",580,140,delegate{Garage();});g.Top=10;Button dash=Btn("Telemetry",428,140,delegate{OpenScope();});dash.Top=10;
+ Button g=Btn("Garage",580,140,delegate{Garage();});g.Top=10;Button dash=Btn("Telemetry",428,140,delegate{OpenScope();});dash.Top=10;dash.BringToFront();g.BringToFront();
  
  }
  void SelectCar(string name){
@@ -104,7 +104,7 @@ partial class Apex:Form {
  string id="",reason=""; DateTime last;
  Apex(bool test){
  Text="Apex Live  /  FH6";Font=new Font("Segoe UI",10);ClientSize=new Size(744,655);BackColor=Color.FromArgb(19,22,30);ForeColor=Color.White;FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
- Line("///  APEX LIVE     /     FH6     +     ROAD GRIP",18,12,30,green);
+ Line("///  APEX LIVE     /     FH6     +     ROAD GRIP",18,12,30,green).Width=390;
  state=Line("Waiting for Car Dash  ·  127.0.0.1  /  UDP 5300",55,16,40,Color.White);
  Line("Settings > HUD & Gameplay > Data Out ON    /    IP 127.0.0.1    /    Port 5300\nChoose Car Dash if available. Drive on pavement, then open Custom Tuning.",103,10,54,Color.LightSteelBlue);
  car=Line("No car yet",165,12,30,green);data=Line("— km/h      — RPM      — throttle",202,17,45,Color.White);
@@ -118,7 +118,7 @@ partial class Apex:Form {
  action=Line("",540,10,70,Color.LightSteelBlue);
  state.TextChanged+=delegate{Text="Apex Live  /  "+state.Text;};SetupGarage(test);Line("Garage   /   Runs save automatically. Edit a tune or attach your tuning screenshots.",612,10,38,green);Reset();if(test)return;
  try{udp=new UdpClient(new IPEndPoint(IPAddress.Loopback,5300));}catch(SocketException){state.Text="Port 5300 unavailable. Close other listeners and restart.";return;}
- tick.Interval=50;tick.Tick+=delegate{Poll();if(scope!=null&&!scope.IsDisposed)scope.Invalidate();};tick.Start();
+ tick.Interval=50;tick.Tick+=delegate{Poll();if(scope!=null&&!scope.IsDisposed)scope.Invalidate();};tick.Start();Shown+=delegate{OpenScope();};
  }
  void Reset(){SaveRun();frames=corners=push=loose=fullF=fullR=power=spin=0;action.Text="Read-only telemetry. Verify each change on the same road.\nUse Reset run after each change. The app cannot see which slider is selected.";Recommend();StartRun();}
  protected override void OnFormClosing(FormClosingEventArgs e){SaveRun();if(udp!=null)udp.Close();base.OnFormClosing(e);}
@@ -187,6 +187,7 @@ partial class Apex:Form {
  }
  }
 }
+
 
 
 
