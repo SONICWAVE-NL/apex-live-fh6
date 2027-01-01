@@ -54,14 +54,26 @@ partial class Apex {
         string activeDir="";
         public void CloseCalc(){
             if(calc!=null){calc.Dispose();calc=null;}
-            activeDir="";Invalidate();
+            activeDir="";tuning=ready=false;Invalidate();
         }
-        async void Calculator(){
+        void SwitchPage(int index){
+            if(loading)return;
+            if(index==4&&tuning)return;
+            CloseCalc();page=index;
+            if(index==4&&a.folder!="")Calculator(true);
+            Invalidate();
+        }
+        public void UpdateEditor(){
+            if(!tuning)return;
+            if(activeDir!=a.folder){CloseCalc();page=0;return;}
+            try{TuneUpdate(false);}catch(Exception ex){CloseCalc();MessageBox.Show(this,ex.Message);}
+        }
+        async void Calculator(bool editor=false){
             if(loading)return;
             if(calc!=null){CloseCalc();return;}
             if(a.folder==""){MessageBox.Show(this,"Enter Free Roam first so the calculator can identify the car.");return;}
             string dir=a.folder,identity=a.id,display=a.model;
-            activeDir=dir;
+            activeDir=dir;tuning=editor;
             loading=true;
             try{
                 var view=new WebView2();
@@ -85,7 +97,7 @@ partial class Apex {
                     if(view!=calc||dir!=activeDir)return;
                     try{
                         string msg=e.TryGetWebMessageAsString();
-                        if(msg=="ready"){web.PostWebMessageAsJson(payload);return;}
+                        if(editor){EditorMessage(msg);return;}if(msg=="ready"){web.PostWebMessageAsJson(payload);return;}
                         var obj=json.Deserialize<Dictionary<string,string>>(msg);
                         bool version=obj["save"]=="version";
                         string details=display+"\r\n"+identity+"\r\nCalculator proposal, not measured settings\r\n"+obj["summary"];
@@ -94,9 +106,9 @@ partial class Apex {
                         web.PostWebMessageAsString(version?"Build version saved to Garage":"Draft saved to Garage");
                     }catch(Exception ex){web.PostWebMessageAsString("Save failed: "+ex.Message);}
                 };
-                web.NavigateToString(Resource("FH6-Tuner.html"));
+                web.NavigateToString(Resource(editor?"Tune.html":"FH6-Tuner.html"));
             }catch(Exception ex){
-                CloseCalc();MessageBox.Show(this,"Could not open the calculator. "+ex.Message);
+                CloseCalc();page=0;MessageBox.Show(this,"Could not open the embedded page. "+ex.Message);
             }finally{loading=false;}
         }
         void PositionCalculator(){
@@ -115,3 +127,5 @@ partial class Apex {
         }
     }
 }
+
+

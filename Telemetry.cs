@@ -14,12 +14,12 @@ partial class Apex {
     string[] targets;
     static readonly string[] fields=("Front PSI|Rear PSI|Final drive|Gear 1|Gear 2|Gear 3|Gear 4|Gear 5|Gear 6|Gear 7|Gear 8|Gear 9|Gear 10|Front camber °|Rear camber °|Front toe °|Rear toe °|Caster °|Front anti-roll|Rear anti-roll|Front spring|Rear spring|Front height|Rear height|Front rebound|Rear rebound|Front bump|Rear bump|Front downforce|Rear downforce|Brake balance %|Brake pressure %|Front accel %|Front decel %|Rear accel %|Rear decel %|Rear split %").Split('|');
     string[] LoadTargets(){
-        string[] t=new string[fields.Length];
+        heightStep="";string[] t=new string[fields.Length];
         if(folder!=""&&Directory.Exists(folder))try{
             string file=Directory.GetFiles(folder,"Settings *.txt").OrderByDescending(x=>x).FirstOrDefault();
             if(file!=null)foreach(string row in File.ReadAllLines(file)){
                 string[] s=row.Split('=');
-                int i=Array.IndexOf(fields,s[0]);
+                if(s.Length==2&&s[0]=="Height step")heightStep=s[1];int i=Array.IndexOf(fields,s[0]);
                 double parsed;if(i>=0&&s.Length==2&&double.TryParse(s[1],NumberStyles.Float,CultureInfo.InvariantCulture,out parsed)&&!double.IsNaN(parsed)&&!double.IsInfinity(parsed))t[i]=s[1];
             }
         }catch(Exception e){Problem(e);}
@@ -29,59 +29,6 @@ partial class Apex {
         double d;
         return double.TryParse(val,NumberStyles.Float,CultureInfo.InvariantCulture,out d)?
             String.Format("{0:0.0} psi  /  {1:0.00} bar",d,d/14.503774):"Not set";
-    }
-    void SettingsWindow(){
-        if(folder==""){MessageBox.Show("Drive a car first to identify the build.");return;}
-        string dir=folder;
-        using(Form w=new Form{Text="Setup targets   /   "+id,ClientSize=new Size(750,604),StartPosition=FormStartPosition.CenterParent,Font=Font,BackColor=BackColor,ForeColor=ForeColor}){
-            var grid=new DataGridView{Left=15,Top=88,Width=720,Height=438,AllowUserToAddRows=false,AllowUserToDeleteRows=false,RowHeadersVisible=false,ForeColor=Color.Black,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill};
-            grid.Columns.Add("key","Control");grid.Columns.Add("val","Target");grid.Columns.Add("bar","Pressure (bar)");
-            grid.Columns.Add("next","Test suggestion");grid.Columns[3].ReadOnly=true;grid.Columns[0].ReadOnly=true;
-            foreach(DataGridViewColumn col in grid.Columns)col.SortMode=DataGridViewColumnSortMode.NotSortable;
-            for(int i=0;i<fields.Length;i++){
-                string delta=Suggestion(i);string next=Proposed(i,targets[i],delta);grid.Rows.Add(fields[i],targets[i],"",next==""?delta:delta+" → "+next);
-                var cell=grid.Rows[i].Cells[2];
-                if(i>=2){cell.ReadOnly=true;cell.Style.BackColor=Color.Gainsboro;}
-                else if(targets[i]!=null)cell.Value=(double.Parse(targets[i],CultureInfo.InvariantCulture)/14.503774).ToString("0.000",CultureInfo.InvariantCulture);
-            }
-            grid.CellEndEdit+=delegate(object sender,DataGridViewCellEventArgs e){
-                if(e.RowIndex>1||e.ColumnIndex<1||e.ColumnIndex>2)return;
-                var cells=grid.Rows[e.RowIndex].Cells;
-                double n;string raw=Convert.ToString(cells[e.ColumnIndex].Value).Replace(',','.');
-                if(double.TryParse(raw,NumberStyles.Float,CultureInfo.InvariantCulture,out n))
-                    cells[3-e.ColumnIndex].Value=(e.ColumnIndex==1?n/14.503774:n*14.503774).ToString("0.000",CultureInfo.InvariantCulture);
-                else {cells[1].Value=raw;cells[2].Value="";}
-            };
-            var note=new Label{Left=16,Top=12,Width=718,Height=72,Text="Enter current values in game units. Leave locked fields blank. Select one row to fill a numeric suggestion in this draft. Saving starts a new test. Apply changes manually in FH6."};
-            var fill=new Button{Left=15,Top=542,Width=340,Height=44,Text="Fill selected suggestion",FlatStyle=FlatStyle.Flat,ForeColor=green};
-            fill.Click+=delegate{
-                if(grid.CurrentCell==null||dir!=folder)return;
-                int i=grid.CurrentCell.RowIndex;
-                string val=Proposed(i,targets[i],Suggestion(i));
-                if(val==""){MessageBox.Show("No numeric target for this row. Enter current values before testing. Click adjustments and tire checks require manual review.");return;}
-                grid.Rows[i].Cells[1].Value=val;
-            };
-            w.Controls.Add(fill);
-            var save=new Button{Left=370,Top=542,Width=365,Height=44,Text="Save new settings version",FlatStyle=FlatStyle.Flat,ForeColor=green};
-            save.Click+=delegate{
-                grid.EndEdit();string[] values=new string[fields.Length];
-                for(int i=0;i<fields.Length;i++){
-                    string v=Convert.ToString(grid.Rows[i].Cells[1].Value).Trim().Replace(',','.');
-                    if(v=="")continue;
-                    double n;
-                    if(!double.TryParse(v,NumberStyles.Float,CultureInfo.InvariantCulture,out n)||double.IsNaN(n)||double.IsInfinity(n)||Math.Abs(n)>1000000||(i<13&&n<=0)||(i>=30&&(n<0||n>(i==31?200:100)))){
-                        MessageBox.Show("Check "+fields[i]);return;
-                    }
-                    values[i]=n.ToString(CultureInfo.InvariantCulture);
-                }
-                try{
-                    File.WriteAllLines(Path.Combine(dir,"Settings "+Stamp()+".txt"),fields.Select((s,i)=>s+"="+values[i]));
-                    if(folder==dir){Reset();targets=LoadTargets();baseline=String.Join("\r\n",fields.Select((key,i)=>key+"="+targets[i]));SaveRun();}
-                    w.Close();
-                }catch(Exception ex){MessageBox.Show(ex.Message);}
-            };
-            w.Controls.AddRange(new Control[]{note,grid,save});w.ShowDialog(scope);
-        }
     }
     void OpenScope(){
         if(scope==null||scope.IsDisposed)scope=new Scope(this);
@@ -100,8 +47,8 @@ partial class Apex {
             Rectangle area=Screen.PrimaryScreen.WorkingArea;
             ClientSize=new Size(Math.Min(1100,area.Width-40),Math.Min(780,area.Height-60));
             Resize+=delegate{PositionCalculator();};KeyDown+=delegate(object sender,KeyEventArgs e){
-                if(e.KeyCode>=Keys.D1&&e.KeyCode<=Keys.D6)page=e.KeyValue-49;
-                if(e.KeyCode==Keys.S)a.SettingsWindow();
+                if(e.KeyCode>=Keys.D1&&e.KeyCode<=Keys.D6)SwitchPage(e.KeyValue-49);
+                if(e.KeyCode==Keys.S)SwitchPage(4);
                 if(e.KeyCode==Keys.T)TopMost=!TopMost;
                 if(e.KeyCode==Keys.Escape)Close();
                 Invalidate();
@@ -114,13 +61,13 @@ partial class Apex {
                 }
                 if(y>=636&&y<=711){page=5;offset=0;Invalidate();return;}
                 if(a.live!=null&&y>=131&&y<166){
-                    if(page==4&&x>=710&&x<885)a.SettingsWindow();
+                    if(page==4&&x>=710&&x<885)SwitchPage(4);
                     if((page==4||page==5)&&x>=896&&x<=1076)a.Garage();
                     return;
                 }
                 if(y<0||y>58||x<320||x>=1076)return;
                 int hit=(int)((x-320)/108);
-                if(hit<6){CloseCalc();page=hit;}else TopMost=!TopMost;
+                if(hit<6)SwitchPage(hit);else TopMost=!TopMost;
                 Invalidate();
             };
         }
@@ -304,6 +251,7 @@ partial class Apex {
         Read(new byte[324]);if(!paused)throw new Exception("Pause failed");live=null;using(var view=new Scope(this))using(var img=new Bitmap(1100,780)){view.DrawToBitmap(img,new Rectangle(0,0,1100,780));img.Save("preview-waiting.png");}
     }
 }
+
 
 
 

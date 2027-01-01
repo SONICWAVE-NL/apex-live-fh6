@@ -1,0 +1,134 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apex • Tune</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c121b;color:#f4f7fb;font:14px "Segoe UI",sans-serif;--lime:#bef953;--blue:#66d4f6;--ink:#1a2330;--gold:#ffc34f;color-scheme:dark}
+main{padding:10px 2.2vw 22px;max-width:1450px;margin:auto}button,input,select{font:inherit;color:inherit;border:1px solid #3a4b60;border-radius:4px;padding:9px;background:#101926}button{font-weight:650;cursor:pointer}button:hover,input:focus{border-color:var(--blue)}button:disabled{opacity:.48;cursor:default}
+nav,.row,footer{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+nav button{flex:1;background:var(--ink);border:0;font-size:13px;padding:11px 6px;white-space:nowrap}button.active,.primary{background:var(--lime);color:#112009;border-color:transparent}
+.row{justify-content:space-between;margin:13px 0}h1{font-size:23px;margin:0;font-style:italic}h2{font-size:17px;margin:0}small,b{font-size:12px;letter-spacing:1px;color:var(--blue);font-weight:700}
+.grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(255px,1fr);gap:14px}section,aside{background:var(--ink);padding:14px;border-radius:6px;min-width:0}
+.control{display:grid;grid-template-columns:minmax(105px,1fr) minmax(70px,1.6fr) 95px;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #304055}
+.control label{font-weight:600}.control input{width:100%;min-width:0}input[type=range]{accent-color:var(--lime);padding:0;cursor:pointer}.blank{opacity:.35}input[type=number]{font-weight:650;text-align:right;font-size:16px}
+p{margin:9px 0;color:#b9c9dc;line-height:1.45;font-size:13px}#changes{color:var(--gold);font-weight:650}.change{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #334455}.change span{white-space:nowrap}
+progress{width:100%;height:8px;accent-color:var(--lime)}footer{margin-top:13px;gap:9px}#feedback{color:var(--blue);min-height:20px}#inc{width:100px}#use{width:100%;color:var(--gold)}.test{max-height:300px;overflow:auto}#state{color:var(--lime)}#modes{font-weight:600}#finish{margin-left:auto}#bar{height:4px;background:var(--lime);width:45px;margin-bottom:12px}#extra label{display:flex;align-items:center;gap:10px;margin-top:12px}
+@media(max-width:750px){.grid{grid-template-columns:1fr}.control{gap:7px}nav button{font-size:12px}main{padding:8px}#finish{margin-left:0}}
+</style>
+<main>
+<nav id="tabs"></nav>
+<div class="row"><h1 id="category">Setup</h1><span id="modes">ROAD GRIP &nbsp; / &nbsp; <b id="state">Waiting</b></span></div>
+<div class="grid">
+<section><div id="bar"></div><small>CURRENT SETUP &nbsp; / &nbsp; ENTER YOUR FH6 VALUES</small>
+<div id="controls"></div><div id="extra"></div><p id="hint"></p>
+<p>Leave locked or unknown values blank. Slider ranges are guides. Type exact values using your in-game units.</p></section>
+<aside><h2>Automatic tune</h2><p id="samples"></p><progress id="progress" max="600" value="0"></progress>
+<div class="test"><div id="changes"></div><div id="notes"></div></div>
+<button id="use" disabled>Copy suggested tune to draft</button>
+<p>Suggestions use the saved setup. Transfer changes to FH6 manually before retesting.</p></aside>
+</div>
+<footer><button id="save" class="primary">Save &amp; start test</button><button id="discard">Restore saved</button><button id="garage">Garage</button><button id="finish" disabled>Finish test</button></footer>
+<p id="feedback" role="status">Enter your current tune, then save and drive. Your original stays in Garage.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id),host=window.chrome.webview,send=x=>host.postMessage(typeof x==='string'?x:JSON.stringify(x))
+const sections=['Tires','Gearing','Alignment','Anti-roll bars','Springs','Damping','Aero','Brakes','Differential']
+const bounds=[0,2,13,18,20,24,28,30,32,37]
+const hints=['Pressure is saved in PSI. Switch units to enter bar.','Enter the final drive and only the gears fitted to your transmission.','Use negative numbers for negative camber and toe. Angles are in degrees.','Front and rear roll stiffness affect cornering balance.','Use your game units. Optional height step converts click recommendations into values.','Enter rebound first and then bump.','Enter front and rear downforce in your game units.','Balance and pressure are percentages.','Only the differentials fitted to this drivetrain are shown.']
+let data,values=[],inc='',category=0,bar=false,dirty=false
+function limits(i){
+ if(i<2)return bar?[.7,4,.01]:[10,55,.1]
+ if(i<13)return [.1,7,.01]
+ if(i<17)return [-5,5,.1]
+ if(i===17)return [1,7,.1]
+ if(i<20)return [1,65,.1]
+ if(i<22)return [0,Math.max(250,Math.ceil(+values[i]||0)),.1]
+ if(i<24)return [0,60,.1]
+ if(i<28)return [0,20,.1]
+ if(i<30)return [0,1000,1]
+ return [0,i===31?200:100,1]
+}
+function changed(){
+ dirty=true
+ $('feedback').textContent='Draft saved locally. Save & start test to record a new baseline.'
+ send({cmd:'draft',values:JSON.stringify(values),inc})
+}
+function row(i){
+ if(i>=32&&data.drive!=='AWD'&&(i===36||(data.drive==='RWD'?i<34:i>=34)))return
+ const [min,max,step]=limits(i),div=document.createElement('div')
+ div.className='control'
+ const label=document.createElement('label'),slider=document.createElement('input'),input=document.createElement('input')
+ const convert=i<2&&bar
+ label.textContent=data.keys[i].replace('PSI',convert?'bar':'PSI')
+ label.htmlFor=input.id='v'+i
+ Object.assign(slider,{type:'range',min,max,step})
+ slider.setAttribute('aria-label',label.textContent+' slider')
+ Object.assign(input,{type:'number',step:'any',placeholder:'—'})
+ input.value=values[i]==null||values[i]===''?'':convert?(+values[i]/14.503774).toFixed(2):values[i]
+ slider.value=input.value||min;slider.className=input.value?'':'blank'
+ function edit(){
+  slider.className=input.value?'':'blank'
+  values[i]=input.value===''?null:convert?(+input.value*14.503774).toFixed(4):input.value
+  changed()
+ }
+ slider.oninput=()=>{input.value=slider.value;edit()}
+ input.oninput=()=>{slider.value=input.value||min;edit()}
+ div.append(label,slider,input);$('controls').append(div)
+}
+function draw(){
+ $('category').textContent=sections[category]
+ $('controls').replaceChildren();$('extra').replaceChildren()
+ Array.from($('tabs').children).forEach((el,k)=>el.className=k===category?'active':'')
+ for(let i=bounds[category];i<bounds[category+1];i++)row(i)
+ $('hint').textContent=hints[category]
+ if(category===0){
+  const button=document.createElement('button');button.textContent=bar?'Switch to PSI':'Switch to bar'
+  button.onclick=()=>{bar=!bar;draw()};$('extra').append(button)
+ }
+ if(category===4){
+  $('extra').innerHTML='<label>Height per click <input type="number" step="any" min="0" placeholder="Optional" id="inc"></label>'
+  $('inc').value=inc;$('inc').oninput=()=>{inc=$('inc').value;changed()}
+ }
+}
+sections.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>{if(data){category=i;draw()}};$('tabs').append(b)})
+function update(d){
+ data=d
+ if(d.init){
+  const draft=d.draft?JSON.parse(d.draft):null
+  values=draft?JSON.parse(draft.values):d.values.slice()
+  inc=draft?draft.inc:d.increment||''
+  dirty=!!draft
+  if(dirty)$('feedback').textContent='Restored your unsaved edits. The test still uses the saved setup.'
+  draw()
+ }
+ const saved=d.values.some(x=>x!=null),ready=d.frames>=600&&saved
+ $('state').textContent=!saved?'ENTER SETTINGS':d.finished?'TEST FINISHED':ready?'TUNE READY':'TESTING'
+ $('samples').textContent=!saved?'Save your settings before driving.':d.frames+' samples  /  '+(ready?'Road test':'600 required above 35 km/h')
+ $('progress').value=saved?d.frames:0
+ $('finish').disabled=!ready||d.finished
+ $('finish').textContent=d.finished?'Test finished':'Finish test'
+ $('changes').replaceChildren();$('notes').replaceChildren()
+ if(ready){
+  d.proposal.values.forEach((v,i)=>{
+   if(v===d.values[i])return
+   let div=document.createElement('div'),num=document.createElement('span')
+   div.className='change';num.textContent=d.values[i]+' → '+v
+   div.append(d.keys[i],num);$('changes').append(div)
+  })
+  for(const s of d.proposal.notes){let p=document.createElement('p');p.textContent=s;$('notes').append(p)}
+ }
+ $('use').disabled=!ready||!d.proposal.changes||!d.finished
+ if(ready&&!d.finished)$('feedback').textContent='The proposed tune updates as you drive. Finish test to freeze your results.'
+}
+$('save').onclick=()=>{if(data)send({cmd:'save',values:JSON.stringify(values),inc})}
+$('discard').onclick=()=>{if(!dirty||confirm('Discard edits and load the saved setup?')){send({cmd:'discard'});$('feedback').textContent='Saved setup restored.'}}
+$('garage').onclick=()=>send('garage')
+$('finish').onclick=()=>{send('finish');$('feedback').textContent='Test finished. Compare your results and copy any changes into a draft.'}
+$('use').onclick=()=>{
+ if(dirty&&!confirm('Replace the current draft with the generated tune?'))return
+ values=data.proposal.values.slice();inc=data.increment||'';changed()
+ category=bounds.findIndex((v,i)=>values.some((x,j)=>j>=v&&j<bounds[i+1]&&x!==data.values[j]))
+ if(category<0)category=0
+ draw();$('feedback').textContent='Proposed tune copied. Match these changes in FH6, then save and start another test.'
+}
+host.addEventListener('message',e=>{if(typeof e.data==='string')$('feedback').textContent=e.data;else update(e.data)})
+send('ready')
+</script></html>

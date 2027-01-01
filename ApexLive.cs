@@ -34,7 +34,7 @@ using System.Diagnostics;
  void SaveRun(){
  if(run=="")return;
  try{
- FlushTrace();string body=model+"\r\n"+id+"\r\nSaved targets: "+Path.GetFileName(Directory.GetFiles(folder,"Settings *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\nLatest sheet at save: "+Path.GetFileName(Directory.GetFiles(folder,"Tune *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\n"+"\r\n"+DateTime.Now.ToString("s")+"   /   "+(frames>=600?"TESTED":"Collecting")+"\r\n"+stats.Text.Replace("\n","\r\n")+"\r\n"+advice.Text.Replace("\n","\r\n")+FindingsReport()+"\r\n\r\nCalculator draft at start (unverified)\r\n"+linkedBuild;
+ FlushTrace();RecordProposal();string body=model+"\r\n"+id+"\r\nSaved targets: "+Path.GetFileName(Directory.GetFiles(folder,"Settings *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\nLatest sheet at save: "+Path.GetFileName(Directory.GetFiles(folder,"Tune *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\n"+"\r\n"+DateTime.Now.ToString("s")+"   /   "+(frames>=600?"TESTED":"Collecting")+"\r\n"+stats.Text.Replace("\n","\r\n")+"\r\n"+advice.Text.Replace("\n","\r\n")+FindingsReport()+"\r\n\r\nCalculator draft at start (unverified)\r\n"+linkedBuild;
  string tmp=run+".tmp";File.WriteAllText(tmp,body);
  if(File.Exists(run))File.Replace(tmp,run,null);else File.Move(tmp,run);
  if(frames>=600&&step!=0&&lastAdvice!=reason){
@@ -118,9 +118,9 @@ partial class Apex:Form {
  action=Line("",540,10,70,Color.LightSteelBlue);
  state.TextChanged+=delegate{Text="Apex Live  /  "+state.Text;};SetupGarage(test);Line("Garage   /   Runs save automatically. Edit a tune or attach your tuning screenshots.",612,10,38,green);Reset();if(test)return;
  try{udp=new UdpClient(new IPEndPoint(IPAddress.Loopback,5300));}catch(SocketException){state.Text="Port 5300 unavailable. Close other listeners and restart.";return;}
- tick.Interval=50;tick.Tick+=delegate{Poll();if(scope!=null&&!scope.IsDisposed)scope.Invalidate();};tick.Start();
+ tick.Interval=50;tick.Tick+=delegate{Poll();if(scope!=null&&!scope.IsDisposed){scope.UpdateEditor();scope.Invalidate();}};tick.Start();
  }
- void Reset(){SaveRun();ClearFindings();frames=corners=push=loose=fullF=fullR=power=spin=0;action.Text="Read-only telemetry. Verify each change on the same road.\nUse Reset run after each change. The app cannot see which slider is selected.";Recommend();StartRun();}
+ void Reset(){SaveRun();finished=false;ClearFindings();frames=corners=push=loose=fullF=fullR=power=spin=0;action.Text="Read-only telemetry. Verify each change on the same road.\nUse Reset run after each change. The app cannot see which slider is selected.";Recommend();StartRun();}
  protected override void OnFormClosing(FormClosingEventArgs e){SaveRun();if(udp!=null)udp.Close();base.OnFormClosing(e);}
  void Poll(){
  try{IPEndPoint ep=null;for(int n=0;n<100&&udp.Available>0;n++)Read(udp.Receive(ref ep));}
@@ -140,7 +140,7 @@ partial class Apex:Form {
  if(id!=name){SelectCar(name);}live=p;paused=false;
  state.Text="LIVE    /    Car Dash   ·   UDP 5300";
  data.Text=String.Format("{0:0} km/h      {1:0} RPM      {2:0}% throttle",v,F(p,16),p[315]*100/255);
- if(v<35)return;
+ if(v<35||finished)return;
  frames++;
  if(Math.Max(F(p,68),F(p,72))>.985)fullF++;
  if(Math.Max(F(p,76),F(p,80))>.985)fullR++;
@@ -183,10 +183,11 @@ partial class Apex:Form {
  if(a.step!=new[]{-5,-5,-3,2,0}[k])Environment.Exit(1);
  p[212]=1;a.Read(p);if(a.frames!=1)Environment.Exit(2);
  }
- a.SaveRun();if(Directory.GetDirectories(a.root).Length!=2||Directory.GetFiles(a.root,"Tune *.txt",SearchOption.AllDirectories).Length!=2||Directory.GetFiles(a.root,"Plan *.txt",SearchOption.AllDirectories).Length<4||Directory.GetFiles(a.root,"Test *.txt",SearchOption.AllDirectories).Count(f=>File.ReadAllText(f).Contains("TESTED"))<5)Environment.Exit(3);a.TestScope();a.TestLink();Console.WriteLine("Passed");
+ a.SaveRun();if(Directory.GetDirectories(a.root).Length!=2||Directory.GetFiles(a.root,"Tune *.txt",SearchOption.AllDirectories).Length!=2||Directory.GetFiles(a.root,"Plan *.txt",SearchOption.AllDirectories).Length<4||Directory.GetFiles(a.root,"Test *.txt",SearchOption.AllDirectories).Count(f=>File.ReadAllText(f).Contains("TESTED"))<5)Environment.Exit(3);a.TestScope();a.TestLink();a.TestAuto();Console.WriteLine("Passed");
  }
  }
 }
+
 
 
 

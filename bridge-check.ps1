@@ -28,3 +28,29 @@ $url=([uri](Resolve-Path bridge-check.html).Path).AbsoluteUri
 $out=& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-first-run "--user-data-dir=$env:RUNNER_TEMP\test-edge" --dump-dom $url 2>$null | Out-String
 if(!($out -match '<title>BRIDGE_PASS</title>')){throw 'Calculator browser bridge failed'}
 
+
+$stub = @"
+<script>
+let receive,ops=[]
+window.chrome=window.chrome||{}
+window.chrome.webview={addEventListener:(k,fn)=>receive=fn,postMessage:m=>ops.push(m)}
+</script>
+"@
+$check = @"
+<script>
+const setup=Array(37).fill(null);setup[34]='65'
+const auto=setup.slice();auto[34]='62'
+const sample={init:true,keys:setup.map((x,i)=>'Setting '+i),values:setup,drive:'RWD',frames:610,finished:true,proposal:{values:auto,changes:1,notes:['Test']}}
+receive({data:sample})
+if(document.querySelectorAll('nav button').length!==9)throw Error('Missing tabs')
+document.getElementById('use').click()
+if(document.getElementById('v34').value!=='62'||document.getElementById('v32'))throw Error('Draft failed')
+document.getElementById('save').click()
+if(JSON.parse(JSON.parse(ops.pop()).values)[34]!=='62')throw Error('Retest failed')
+document.title='TUNE_PASS'
+</script>
+"@
+$page=(Get-Content Tune.html -Raw).Replace('<script>',"$stub<script>").Replace('</html>',"$check</html>")
+$page | Set-Content -Encoding utf8 bridge-check.html
+$out=& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-first-run "--user-data-dir=$env:RUNNER_TEMP\test-edge" --dump-dom $url 2>$null | Out-String
+if(!($out -match '<title>TUNE_PASS</title>')){throw 'Tune editor test failed'}
