@@ -34,7 +34,7 @@ using System.Diagnostics;
  void SaveRun(){
  if(run=="")return;
  try{
- SaveTrack();FlushTrace();RecordProposal();string body=model+"\r\n"+id+"\r\nSaved targets: "+Path.GetFileName(Directory.GetFiles(folder,"Settings *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\nLatest sheet at save: "+Path.GetFileName(Directory.GetFiles(folder,"Tune *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\n"+"\r\n"+DateTime.Now.ToString("s")+"   /   "+(frames>=600?"TESTED":"Collecting")+"\r\n"+stats.Text.Replace("\n","\r\n")+"\r\n"+advice.Text.Replace("\n","\r\n")+FindingsReport()+"\r\n"+String.Join("\r\n",Compare())+"\r\n\r\nCalculator draft at start (unverified)\r\n"+linkedBuild;
+ SaveTrack();FlushTrace();RecordProposal();string body=model+"\r\n"+id+"\r\nSaved targets: "+Path.GetFileName(Directory.GetFiles(folder,"Settings *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\nLatest sheet at save: "+Path.GetFileName(Directory.GetFiles(folder,"Tune *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\n"+"\r\n"+DateTime.Now.ToString("s")+"   /   "+(frames>=600?"TESTED":"Collecting")+"\r\n"+stats.Text.Replace("\n","\r\n")+"\r\n"+RunSummary()+FindingsReport()+"\r\n"+String.Join("\r\n",Compare())+"\r\n\r\nCalculator draft at start (unverified)\r\n"+linkedBuild;
  string tmp=run+".tmp";File.WriteAllText(tmp,body);
  if(File.Exists(run))File.Replace(tmp,run,null);else File.Move(tmp,run);
  if(frames>=600&&step!=0&&lastAdvice!=reason){
@@ -62,7 +62,7 @@ using System.Diagnostics;
  if(changing||files.SelectedIndex<0)return;
  if(!discard()){changing=true;files.SelectedIndex=prev;changing=false;return;}
  prev=files.SelectedIndex;string file=files.Text;
- try{sheet.ReadOnly=!file.StartsWith("Tune ");save.Enabled=!sheet.ReadOnly;sheet.Text=file.EndsWith(".png")?"Double-click the file to open the saved tuning screen.":File.ReadAllText(Path.Combine(dir,file));dirty=false;}catch(Exception ex){MessageBox.Show(ex.Message);}
+ try{sheet.ReadOnly=!file.StartsWith("Tune ");save.Enabled=!sheet.ReadOnly;sheet.Text=file.EndsWith(".png")?"Double-click the file to open the saved tuning screen.":ReadGarageFile(Path.Combine(dir,file));dirty=false;}catch(Exception ex){MessageBox.Show(ex.Message);}
  };
  Action reload=delegate{
  files.Items.Clear();prev=-1;save.Enabled=false;sheet.ReadOnly=true;sheet.Clear();
@@ -183,10 +183,11 @@ partial class Apex:Form {
  if(a.step!=new[]{-5,-5,-3,2,0}[k])Environment.Exit(1);
  p[212]=1;a.Read(p);if(a.frames!=1)Environment.Exit(2);
  }
- a.SaveRun();if(Directory.GetDirectories(a.root).Length!=2||Directory.GetFiles(a.root,"Tune *.txt",SearchOption.AllDirectories).Length!=2||Directory.GetFiles(a.root,"Plan *.txt",SearchOption.AllDirectories).Length<4||Directory.GetFiles(a.root,"Test *.txt",SearchOption.AllDirectories).Count(f=>File.ReadAllText(f).Contains("TESTED"))<5)Environment.Exit(3);a.TestScope();a.TestLink();a.TestAuto();a.TestGrip();a.TestChecks();a.TestEvidence();a.TestTrack();Console.WriteLine("Passed");
+ a.SaveRun();if(Directory.GetDirectories(a.root).Length!=2||Directory.GetFiles(a.root,"Tune *.txt",SearchOption.AllDirectories).Length!=2||Directory.GetFiles(a.root,"Plan *.txt",SearchOption.AllDirectories).Length<4||Directory.GetFiles(a.root,"Test *.txt",SearchOption.AllDirectories).Count(f=>File.ReadAllText(f).Contains("TESTED"))<5)Environment.Exit(3);a.TestScope();a.TestLink();a.TestAuto();a.TestGrip();a.TestChecks();a.TestEvidence();a.TestTrack();a.TestLogbook();Console.WriteLine("Passed");
  }
  }
 }
+
 
 
 

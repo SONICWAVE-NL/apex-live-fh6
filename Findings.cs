@@ -12,7 +12,7 @@ partial class Apex {
         public int Field;
     }
     readonly Dictionary<string,Finding> current = new Dictionary<string,Finding>();
-    readonly List<string> events = new List<string>();
+    readonly List<Entry> events = new List<Entry>();
     int[] hot=new int[4], sliding=new int[4], bottom=new int[4];
     int braking,lockup,frontPower,frontSpin;
     string baseline="";
@@ -63,11 +63,7 @@ partial class Apex {
             if(!active)return;
             current[name]=new Finding{Name=name,Field=field,Action=change,Evidence=proof};
         }
-        string line=DateTime.Now.ToString("HH:mm:ss")+"   "+(active?"CHECK   ":"CLEARED   ")+name+"   "+proof+"   "+(active?fields[field]+"   "+change:"Below run threshold");
-        events.Add(line);
-        if(events.Count>500)events.RemoveAt(0);
-        if(run!="")try{File.AppendAllText(Path.Combine(folder,Path.GetFileName(run).Replace("Test ","Log ")),line+Environment.NewLine);}
-        catch(Exception ex){Problem(ex);}
+        AddEntry(Pattern(name,proof,!active));
     }
     void Evaluate(){
         if(frames<600)return;
@@ -96,20 +92,16 @@ partial class Apex {
         return n.ToString("0.##",CultureInfo.InvariantCulture);
     }
     string FindingsReport(){
-        string text="\r\n\r\nRUN FINDINGS   /   road grip, manual review\r\n";
-        if(current.Count==0)text+=frames<600?"Collecting samples\r\n":"No active flags\r\n";
+        string text="\r\n\r\nWhat happened during the run\r\n";
+        if(current.Count==0)text+=frames<600?"Collecting samples\r\n":"No recurring issues above the warning thresholds\r\n";
         foreach(var f in current.Values){
-            string v=targets[f.Field],next=Proposed(f.Field,v,f.Action);
-            text+=f.Name+"  "+f.Evidence+"  "+fields[f.Field]+"  "+(v??"unknown")+"  "+f.Action+(next==""?"":"  -> "+next)+"\r\n";
+            text+=Plain(f.Name)+"   "+Frequency(f.Name,f.Evidence)+"\r\n"+Tip(f.Name)+"\r\n\r\n";
         }
-        for(int i=0;i<4;i++)text+=new[]{"FL","FR","RL","RR"}[i]+"   High travel "+P(bottom[i],frames)+"   Hot "+P(hot[i],frames)+"   High slip "+P(sliding[i],frames)+"\r\n";
+        for(int i=0;i<4;i++)text+=wheelNames[i]+"   High travel "+P(bottom[i],frames)+"   Hot "+P(hot[i],frames)+"   High slip "+P(sliding[i],frames)+"\r\n";
         return text+"\r\nGrip events\r\n"+EpisodeReport()+"\r\nSettings entered at run start\r\n"+baseline;
     }
     partial class Scope {
         int offset,seen=-1;
-        void Scroll(int amount){
-            offset=Math.Max(0,Math.Min(Math.Max(0,a.events.Count-10),offset+amount));Invalidate();
-        }
         void DrawTune(){
             Txt("SAVED VALUES   /   proposed tests in amber",24,135,16,cyan);
             Box(710,131,175,34,lime);Txt("S    Edit settings",722,137,15,BackColor);
@@ -125,33 +117,6 @@ partial class Apex {
             }
             Txt("Use your installed parts and units. Blank means unknown. Review one change at a time in FH6.",24,571,15,muted);
         }
-        void DrawLog(){
-            if(seen!=a.logVersion){offset=0;seen=a.logVersion;}
-            Txt(a.current.Count+" ACTIVE    /    "+a.events.Count+" RECENT EVENTS",24,141,18,amber);
-            Txt("Wheel to scroll    •    Newest first",475,144,14,muted);
-            Box(896,131,180,34,card);Txt("Open saved runs",912,137,15,white);
-            if(a.events.Count==0)Txt("No alerts yet. Collect 600 moving samples above 35 km/h.",24,209,18,white);
-            for(int i=0;i<10&&i+offset<a.events.Count;i++){
-                string line=a.events[a.events.Count-1-offset-i];int y=179+i*38;
-                Box(24,y,1052,35,card);Txt(line,35,y+6,16,line.Contains("CLEARED")?lime:amber);
-            }
-            Txt("Run thresholds   •   Travel >3%   /   Heat >15%   /   Slip >20%   /   Lock >10% of braking   /   Corner bias >15 pts",24,566,15,muted);
-        }
-        void Footer(){
-            Box(24,636,1052,75,card);
-            Box(24,636,5,75,a.current.Count>0?amber:cyan);
-            Txt("6   LOG",41,645,15,cyan);
-            Txt(a.current.Count+" active",41,675,15,white);
-            if(!a.paused&&!a.finished&&a.live!=null&&a.grip!="Waiting for motion"){Txt(a.grip,160,642,19,a.active!=""?amber:a.grip=="Stable"?lime:cyan);Txt(a.events.Count==0?"Monitoring grip   /   5 Tune for recommendations":a.events.Last(),160,676,14,muted);}else if(a.events.Count==0){
-                Txt(a.frames<600?"Collecting road data   •   "+a.frames+" / 600 moving samples above 35 km/h":"No issues above the current thresholds.",160,646,17,white);
-                Txt("Click here for the issue history. Press 5 for tuning settings.",160,676,15,muted);
-            }else for(int i=0;i<2&&i<a.events.Count;i++){
-                string line=a.events[a.events.Count-i-1];
-                Txt(line,160,646+i*29,15,line.Contains("CLEARED")?lime:amber);
-            }
-        }
     }
 }
-
-
 

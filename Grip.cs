@@ -20,12 +20,6 @@ partial class Apex {
         previous=false;candidate=active="";quiet=timeOn=0;grip="Waiting for motion";
         sinceInput=liftTime=coastTime=0;
     }
-    void Notice(string line){
-        string msg=DateTime.Now.ToString("HH:mm:ss")+"   "+line;
-        events.Add(msg);if(events.Count>500)events.RemoveAt(0);
-        if(run!="")try{File.AppendAllText(Path.Combine(folder,Path.GetFileName(run).Replace("Test ","Log ")),msg+Environment.NewLine);}
-        catch(Exception ex){Problem(ex);}
-    }
     static int GripField(string name,int drive){
         if(name=="Rear wheelspin"||name=="Power oversteer")return drive==0?19:34;
         if(name=="Front wheelspin"||name=="Power understeer")return drive==1?18:32;
@@ -101,7 +95,7 @@ partial class Apex {
             record.count++;
             if(roughStart)record.abrupt++;
             record.seconds+=Math.Max(0,timeOn-dt)/1000;
-            Notice(label+"   "+(F(p,256)*3.6).ToString("0")+" km/h   "+(roughStart?"Abrupt input nearby":"Sustained slip"));
+            LogDrive(label,F(p,256)*3.6,roughStart);
             activeLabel=label;
         }
         incidents[activeLabel].seconds+=dt/1000;
@@ -124,7 +118,7 @@ partial class Apex {
         }
     }
     string EpisodeReport(){
-        return String.Join("\r\n",incidents.Values.OrderByDescending(x=>x.seconds).Select(x=>x.title+"   "+x.count+" events, "+x.seconds.ToString("0.0")+" s, "+x.abrupt+" close to abrupt input"));
+        return String.Join("\r\n",incidents.Values.OrderByDescending(x=>x.seconds).Select(x=>Plain(x.title)+"   "+x.count+" time(s) over "+x.seconds.ToString("0.0")+" seconds. Sudden inputs nearby: "+x.abrupt));
     }
     void TestGrip(){
         Reset();byte[] p=new byte[324];p[0]=1;p[224]=1;Put(p,256,30);Put(p,20,6);Put(p,172,1.3f);Put(p,176,1.3f);p[315]=204;
@@ -148,5 +142,6 @@ partial class Apex {
         if(!grip.StartsWith("Four-wheel"))throw new Exception("Four wheel slide");
     }
 }
+
 
 

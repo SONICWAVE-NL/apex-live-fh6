@@ -59,7 +59,7 @@ partial class Apex {
                 if(y>=724&&y<=770&&x>=548&&x<1076){
                     if(x<724)a.Reset();else if(x<900)a.Garage();else Calculator();return;
                 }
-                if(page==6&&y>58){TrackClick(x,y);return;}if(y>=636&&y<=711){page=5;offset=0;Invalidate();return;}
+                if(page==5&&y>=125&&y<630&&!(x>=896&&y<=166)){LogClick(x,y);return;}if(page==6&&y>58){TrackClick(x,y);return;}if(y>=636&&y<=711){page=5;offset=0;Invalidate();return;}
                 if(a.live!=null&&y>=131&&y<166){
                     if(page==4&&x>=710&&x<885)SwitchPage(4);
                     if((page==4||page==5)&&x>=896&&x<=1076)a.Garage();
@@ -217,9 +217,9 @@ partial class Apex {
                 Txt("Driving line signal   "+(sbyte)a.live[321]+"      /      AI brake difference   "+(sbyte)a.live[322],24,468,18,white);
                 Txt("Raw assist channels may stay at zero. Surface contact can explain short spikes in wheel slip.",24,515,17,muted);
             }
-            Txt("NORMAL",24,604,14,lime);Txt("WATCH",111,604,14,amber);Txt("CHECK",186,604,14,red);
+            if(page==5){DrawLog();Footer();return;}Txt("NORMAL",24,604,14,lime);Txt("WATCH",111,604,14,amber);Txt("CHECK",186,604,14,red);
             Txt(page==0?"Travel 90 / 98.5%    •    Slip 0.8 / 1.1    •    Temp 100 / 115°C    •    Blue below 60°C":"Road-grip estimates only. Zero values may indicate unavailable session data.",275,602,16,muted);
-            if(page==4)DrawTune();if(page==5)DrawLog();Footer();
+            if(page==4)DrawTune();Footer();
         }
         public void Preview(){demo=true;
             FormBorderStyle=FormBorderStyle.None;ClientSize=new Size(1100,780);
@@ -251,6 +251,7 @@ partial class Apex {
         Read(new byte[324]);if(!paused)throw new Exception("Pause failed");live=null;using(var view=new Scope(this))using(var img=new Bitmap(1100,780)){view.DrawToBitmap(img,new Rectangle(0,0,1100,780));img.Save("preview-waiting.png");}
     }
 }
+
 
 
 

@@ -99,3 +99,7 @@ The 2D map records the car's X/Z path and plots elevation underneath. Click the 
 Amber means understeer, red means oversteer, cyan means slide or wheelspin and purple marks brake, heat or suspension alerts. Turn numbers are estimated from heading changes along the driven path and continue across laps. A slide can change the estimated path. Alerts mark detection locations, which can be slightly later than onset. Grip analysis starts at 35 km/h. A mark alone does not establish a tuning fault.
 
 A .track file is saved next to each new test in the local Garage. Choose Open track to review it or Current run to resume viewing live data. Recording continues during review until the current run is finished. Reset run saves the current drive and starts a fresh track. Older tests lack the required position samples.
+
+## 6 Log
+
+Latest first shows recent alerts. Active issues shows patterns still above the thresholds for this run. Driving events shows individual moments. Click an event to inspect its location in Track. A pattern is calculated across many samples and has no single location. Easing means the pattern dropped below the threshold. It does not confirm that the tune improved. Earlier Log files are translated for viewing in Garage without changing the original files.
