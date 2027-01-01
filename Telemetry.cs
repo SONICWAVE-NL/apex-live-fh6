@@ -33,27 +33,36 @@ partial class Apex {
     void SettingsWindow(){
         if(folder==""){MessageBox.Show("Drive a car first to identify the build.");return;}
         string dir=folder;
-        using(Form w=new Form{Text="Setup targets   /   "+id,ClientSize=new Size(525,604),StartPosition=FormStartPosition.CenterParent,Font=Font,BackColor=BackColor,ForeColor=ForeColor}){
-            var grid=new DataGridView{Left=15,Top=88,Width=495,Height=438,AllowUserToAddRows=false,AllowUserToDeleteRows=false,RowHeadersVisible=false,ForeColor=Color.Black,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill};
+        using(Form w=new Form{Text="Setup targets   /   "+id,ClientSize=new Size(750,604),StartPosition=FormStartPosition.CenterParent,Font=Font,BackColor=BackColor,ForeColor=ForeColor}){
+            var grid=new DataGridView{Left=15,Top=88,Width=720,Height=438,AllowUserToAddRows=false,AllowUserToDeleteRows=false,RowHeadersVisible=false,ForeColor=Color.Black,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill};
             grid.Columns.Add("key","Control");grid.Columns.Add("val","Target");grid.Columns.Add("bar","Pressure (bar)");
-            grid.Columns[0].ReadOnly=true;
+            grid.Columns.Add("next","Test suggestion");grid.Columns[3].ReadOnly=true;grid.Columns[0].ReadOnly=true;
             foreach(DataGridViewColumn col in grid.Columns)col.SortMode=DataGridViewColumnSortMode.NotSortable;
             for(int i=0;i<fields.Length;i++){
-                grid.Rows.Add(fields[i],targets[i],"");
+                string delta=Suggestion(i);string next=Proposed(i,targets[i],delta);grid.Rows.Add(fields[i],targets[i],"",next==""?delta:delta+" → "+next);
                 var cell=grid.Rows[i].Cells[2];
                 if(i>=2){cell.ReadOnly=true;cell.Style.BackColor=Color.Gainsboro;}
                 else if(targets[i]!=null)cell.Value=(double.Parse(targets[i],CultureInfo.InvariantCulture)/14.503774).ToString("0.000",CultureInfo.InvariantCulture);
             }
             grid.CellEndEdit+=delegate(object sender,DataGridViewCellEventArgs e){
-                if(e.RowIndex>1)return;
+                if(e.RowIndex>1||e.ColumnIndex<1||e.ColumnIndex>2)return;
                 var cells=grid.Rows[e.RowIndex].Cells;
                 double n;string raw=Convert.ToString(cells[e.ColumnIndex].Value).Replace(',','.');
                 if(double.TryParse(raw,NumberStyles.Float,CultureInfo.InvariantCulture,out n))
                     cells[3-e.ColumnIndex].Value=(e.ColumnIndex==1?n/14.503774:n*14.503774).ToString("0.000",CultureInfo.InvariantCulture);
                 else {cells[1].Value=raw;cells[2].Value="";}
             };
-            var note=new Label{Left=16,Top=12,Width=490,Height=72,Text="Manual targets only. Enter PSI or bar. Leave unavailable fields blank. Use your in-game units for springs, height and aero. Apply values yourself in Custom Tuning."};
-            var save=new Button{Left=15,Top=542,Width=495,Height=44,Text="Save new settings version",FlatStyle=FlatStyle.Flat,ForeColor=green};
+            var note=new Label{Left=16,Top=12,Width=718,Height=72,Text="Enter current values in game units. Leave locked fields blank. Select one row to fill a numeric suggestion in this draft. Saving starts a new test. Apply changes manually in FH6."};
+            var fill=new Button{Left=15,Top=542,Width=340,Height=44,Text="Fill selected suggestion",FlatStyle=FlatStyle.Flat,ForeColor=green};
+            fill.Click+=delegate{
+                if(grid.CurrentCell==null||dir!=folder)return;
+                int i=grid.CurrentCell.RowIndex;
+                string val=Proposed(i,targets[i],Suggestion(i));
+                if(val==""){MessageBox.Show("No numeric target for this row. Enter current values before testing. Click adjustments and tire checks require manual review.");return;}
+                grid.Rows[i].Cells[1].Value=val;
+            };
+            w.Controls.Add(fill);
+            var save=new Button{Left=370,Top=542,Width=365,Height=44,Text="Save new settings version",FlatStyle=FlatStyle.Flat,ForeColor=green};
             save.Click+=delegate{
                 grid.EndEdit();string[] values=new string[fields.Length];
                 for(int i=0;i<fields.Length;i++){
@@ -67,7 +76,7 @@ partial class Apex {
                 }
                 try{
                     File.WriteAllLines(Path.Combine(dir,"Settings "+Stamp()+".txt"),fields.Select((s,i)=>s+"="+values[i]));
-                    if(folder==dir){targets=LoadTargets();Reset();}
+                    if(folder==dir){Reset();targets=LoadTargets();baseline=String.Join("\r\n",fields.Select((key,i)=>key+"="+targets[i]));SaveRun();}
                     w.Close();
                 }catch(Exception ex){MessageBox.Show(ex.Message);}
             };
@@ -79,30 +88,36 @@ partial class Apex {
         if(!scope.Visible)scope.Show(this);
         scope.WindowState=FormWindowState.Normal;scope.Activate();
     }
-    class Scope:Form {
+    partial class Scope:Form {
         Apex a;
         int page;bool demo;
         Graphics g;
         Color lime=Color.FromArgb(190,249,83), muted=Color.FromArgb(161,179,201), white=Color.White, cyan=Color.FromArgb(102,212,246), amber=Color.FromArgb(255,195,79),red=Color.FromArgb(255,100,107),card=Color.FromArgb(26,35,48);
         public Scope(Apex owner){
-            a=owner;Text="Apex Live    /    1 Wheels    2 Dynamics    3 Run    4 Surface    S Setup    T Pin    Esc Close";
+            a=owner;Text="Apex Live    /    1 Wheels    2 Dynamics    3 Run    4 Surface    5 Tune    6 Log    S Edit    T Pin    Esc Close";
             DoubleBuffered=true;BackColor=Color.FromArgb(12,18,27);ClientSize=new Size(1100,720);
             MinimumSize=new Size(630,450);StartPosition=FormStartPosition.CenterScreen;
             Rectangle area=Screen.PrimaryScreen.WorkingArea;
             ClientSize=new Size(Math.Min(1100,area.Width-40),Math.Min(720,area.Height-60));
             KeyDown+=delegate(object sender,KeyEventArgs e){
-                if(e.KeyCode>=Keys.D1&&e.KeyCode<=Keys.D4)page=e.KeyValue-49;
+                if(e.KeyCode>=Keys.D1&&e.KeyCode<=Keys.D6)page=e.KeyValue-49;
                 if(e.KeyCode==Keys.S)a.SettingsWindow();
                 if(e.KeyCode==Keys.T)TopMost=!TopMost;
                 if(e.KeyCode==Keys.Escape)Close();
                 Invalidate();
             };
-            MouseDown+=delegate(object sender,MouseEventArgs e){
+            MouseWheel+=delegate(object src,MouseEventArgs ev){if(page==5)Scroll(Math.Sign(ev.Delta)*3);};MouseDown+=delegate(object sender,MouseEventArgs e){
                 float scale=Math.Min(ClientSize.Width/1100f,ClientSize.Height/720f);
                 float y=(e.Y-(ClientSize.Height-scale*720)/2)/scale,x=(e.X-(ClientSize.Width-scale*1100)/2)/scale;
-                if(y<0||y>58||x<430||x>=1078)return;
-                int hit=(int)((x-430)/108);
-                if(hit<4)page=hit;else if(hit==4)a.SettingsWindow();else TopMost=!TopMost;
+                if(y>=636&&y<=711){page=5;offset=0;Invalidate();return;}
+                if(a.live!=null&&y>=131&&y<166){
+                    if(page==4&&x>=710&&x<885)a.SettingsWindow();
+                    if((page==4||page==5)&&x>=896&&x<=1076)a.Garage();
+                    return;
+                }
+                if(y<0||y>58||x<320||x>=1076)return;
+                int hit=(int)((x-320)/108);
+                if(hit<6)page=hit;else TopMost=!TopMost;
                 Invalidate();
             };
         }
@@ -209,8 +224,8 @@ partial class Apex {
             g.TranslateTransform((ClientSize.Width-1100*scale)/2,(ClientSize.Height-720*scale)/2);g.ScaleTransform(scale,scale);
             g.SmoothingMode=SmoothingMode.AntiAlias;
             Txt("///  APEX     /     TELEMETRY",23,16,20,lime);
-            string[] tabs={"1   Wheels","2   Dynamics","3   Run","4  Surface","S   Setup",TopMost?"T   Pinned":"T   Pin"};
-            for(int i=0;i<6;i++){Box(430+108*i,10,103,39,i==page?lime:card);Txt(tabs[i],437+108*i,19,14,i==page?BackColor:white);}
+            string[] tabs={"1   Wheels","2   Dynamics","3   Run","4  Surface","5   Tune","6   Log",TopMost?"T   Pinned":"T   Pin"};
+            for(int i=0;i<7;i++){Box(320+108*i,10,103,39,i==page?lime:card);Txt(tabs[i],327+108*i,19,14,i==page?BackColor:white);}
             if(a.live==null){
                 Txt(a.state.Text,25,75,21,white);
                 Body();
@@ -252,13 +267,12 @@ partial class Apex {
             }
             Txt("NORMAL",24,604,14,lime);Txt("WATCH",111,604,14,amber);Txt("CHECK",186,604,14,red);
             Txt(page==0?"Travel 90 / 98.5%    •    Slip 0.8 / 1.1    •    Temp 100 / 115°C    •    Blue below 60°C":"Road-grip estimates only. Zero values may indicate unavailable session data.",275,602,16,muted);
-            Box(24,638,1052,69,card);Box(24,638,5,69,a.step==0?cyan:amber);
-            Txt(a.advice.Text,43,646,18,a.step==0?white:amber);
+            if(page==4)DrawTune();if(page==5)DrawLog();Footer();
         }
         public void Preview(){demo=true;
             FormBorderStyle=FormBorderStyle.None;ClientSize=new Size(1100,720);
             using(Bitmap img=new Bitmap(1100,720)){
-                for(page=0;page<4;page++){
+                for(page=0;page<6;page++){
                     using(Graphics gr=Graphics.FromImage(img))OnPaint(new PaintEventArgs(gr,new Rectangle(0,0,1100,720)));img.Save("preview"+page+".png");
                 }
             }
@@ -277,10 +291,15 @@ partial class Apex {
         File.WriteAllText(Path.Combine(folder,"Settings 1.txt"),"Front PSI=28\r\nRear PSI=29\r\nGear 1=");
         targets=LoadTargets();
         if(targets[0]!="28"||targets[1]!="29"||targets[3]!=null||step!=2)throw new Exception("Test failed");
+        if(!current.ContainsKey("Front compression")||!current.ContainsKey("FL high combined slip")||events.Count<2||Proposed(18,"24","-0.5")!="23.5")throw new Exception("Findings test failed");
+        SaveRun();
+        if(!File.Exists(Path.ChangeExtension(run,"csv"))||!File.ReadAllText(run).Contains("Front compression"))throw new Exception("Run persistence failed");
         using(var view=new Scope(this))view.Preview();
+        Reset();if(events.Count!=0||current.Count!=0)throw new Exception("Reset failed");
         Read(new byte[324]);if(!paused)throw new Exception("Pause failed");live=null;using(var view=new Scope(this))using(var img=new Bitmap(1100,720)){view.DrawToBitmap(img,new Rectangle(0,0,1100,720));img.Save("preview-waiting.png");}
     }
 }
+
 
 
 

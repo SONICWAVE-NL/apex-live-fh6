@@ -30,11 +30,11 @@ using System.Diagnostics;
  }catch(Exception e){Problem(e);}
  StartRun();
  }
- void StartRun(){run=folder==""?"":Path.Combine(folder,"Test "+Stamp()+"-"+Guid.NewGuid().ToString("N").Substring(0,4)+".txt");lastAdvice="";SaveRun();}
+ void StartRun(){baseline=targets==null?"":String.Join("\r\n",fields.Select((key,i)=>key+"="+targets[i]));run=folder==""?"":Path.Combine(folder,"Test "+Stamp()+"-"+Guid.NewGuid().ToString("N").Substring(0,4)+".txt");lastAdvice="";SaveRun();}
  void SaveRun(){
  if(run=="")return;
  try{
- string body=id+"\r\nSaved targets: "+Path.GetFileName(Directory.GetFiles(folder,"Settings *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\nLatest sheet at save: "+Path.GetFileName(Directory.GetFiles(folder,"Tune *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\n"+"\r\n"+DateTime.Now.ToString("s")+"   /   "+(frames>=600?"TESTED":"Collecting")+"\r\n"+stats.Text.Replace("\n","\r\n")+"\r\n"+advice.Text.Replace("\n","\r\n");
+ FlushTrace();string body=id+"\r\nSaved targets: "+Path.GetFileName(Directory.GetFiles(folder,"Settings *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\nLatest sheet at save: "+Path.GetFileName(Directory.GetFiles(folder,"Tune *.txt").OrderByDescending(x=>x).FirstOrDefault())+"\r\n"+"\r\n"+DateTime.Now.ToString("s")+"   /   "+(frames>=600?"TESTED":"Collecting")+"\r\n"+stats.Text.Replace("\n","\r\n")+"\r\n"+advice.Text.Replace("\n","\r\n")+FindingsReport();
  string tmp=run+".tmp";File.WriteAllText(tmp,body);
  if(File.Exists(run))File.Replace(tmp,run,null);else File.Move(tmp,run);
  if(frames>=600&&step!=0&&lastAdvice!=reason){
@@ -120,7 +120,7 @@ partial class Apex:Form {
  try{udp=new UdpClient(new IPEndPoint(IPAddress.Loopback,5300));}catch(SocketException){state.Text="Port 5300 unavailable. Close other listeners and restart.";return;}
  tick.Interval=50;tick.Tick+=delegate{Poll();if(scope!=null&&!scope.IsDisposed)scope.Invalidate();};tick.Start();Shown+=delegate{OpenScope();};
  }
- void Reset(){SaveRun();frames=corners=push=loose=fullF=fullR=power=spin=0;action.Text="Read-only telemetry. Verify each change on the same road.\nUse Reset run after each change. The app cannot see which slider is selected.";Recommend();StartRun();}
+ void Reset(){SaveRun();ClearFindings();frames=corners=push=loose=fullF=fullR=power=spin=0;action.Text="Read-only telemetry. Verify each change on the same road.\nUse Reset run after each change. The app cannot see which slider is selected.";Recommend();StartRun();}
  protected override void OnFormClosing(FormClosingEventArgs e){SaveRun();if(udp!=null)udp.Close();base.OnFormClosing(e);}
  void Poll(){
  try{IPEndPoint ep=null;for(int n=0;n<100&&udp.Available>0;n++)Read(udp.Receive(ref ep));}
@@ -147,7 +147,7 @@ partial class Apex:Form {
  double f=Pair(p,164),r=Pair(p,172);
  if(Math.Abs(F(p,20))>4&&p[316]<30){
  corners++;if(f>.8&&f>1.3*r)push++;if(r>.8&&r>1.3*f)loose++;}
- if(drive!=0&&p[315]>190&&p[316]<10){power++;if(Pair(p,92)>1.1)spin++;}
+ if(drive!=0&&p[315]>190&&p[316]<10){power++;if(Pair(p,92)>1.1)spin++;}Collect(p,drive);
  Recommend();
  }
  static string P(int n,int total){return total==0?"—":(100.0*n/total).ToString("0.0")+"%";}
@@ -187,6 +187,7 @@ partial class Apex:Form {
  }
  }
 }
+
 
 
 
