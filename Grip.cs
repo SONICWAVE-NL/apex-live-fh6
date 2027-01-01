@@ -117,7 +117,7 @@ partial class Apex {
         switch(i){
             case 18:return "Soften the front bar slightly. Check whether the car holds a tighter line at the same entry speed.";
             case 19:return "Soften the rear bar slightly. Check whether the rear stays settled as you turn.";
-            case 32:case 34:return "Try less acceleration lock. Repeat the exit with steady throttle and check for inside-wheel spin.";
+            case 32:case 34:return "Lower this value and accelerate smoothly through the same turn. Check whether the car stays on your line.";
             case 31:return "Try less brake pressure. Retest the same braking zone with the same assists.";
             case 22:case 23:return "Allow more suspension travel. Check for full compression on the same bumps.";
             default:return "Check the tire temperature and driving line. Slip alone cannot establish a pressure change.";
@@ -148,4 +148,5 @@ partial class Apex {
         if(!grip.StartsWith("Four-wheel"))throw new Exception("Four wheel slide");
     }
 }
+
 

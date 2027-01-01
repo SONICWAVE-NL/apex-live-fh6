@@ -29,6 +29,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path package | Out-Null
           Copy-Item ApexLive.exe,FH6-Tuner.html,README.md,Cars-LICENSE.txt,Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.WinForms.dll,WebView2Loader.dll package
+          Copy-Item packages/Microsoft.Web.WebView2/LICENSE.txt package/WebView2-LICENSE.txt
+          Copy-Item packages/Microsoft.Web.WebView2/NOTICE.txt package/WebView2-NOTICE.txt
           Get-FileHash package/ApexLive.exe -Algorithm SHA256
       - uses: actions/upload-artifact@v4
         with:
@@ -44,3 +46,39 @@ jobs:
           retention-days: 14
 
 
+
+  release:
+    name: Publish Windows release
+    needs: windows
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ApexLive-Windows
+          path: package
+      - name: Publish portable ZIP, update EXE and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v1.0.${GITHUB_RUN_NUMBER}"
+          test -s package/ApexLive.exe
+          test -s package/WebView2Loader.dll
+          (cd package && zip -q ../ApexLive-Windows-x64.zip *)
+          cp package/ApexLive.exe .
+          sha256sum ApexLive-Windows-x64.zip ApexLive.exe > SHA256SUMS.txt
+          cat > notes.md <<'END'
+          **New install** — Download **ApexLive-Windows-x64.zip**, extract all files together and open ApexLive.exe. Requires Windows x64, .NET Framework 4.8 and Microsoft Edge WebView2 Runtime.
+
+          **Existing installation** — Close Apex Live and replace the files in the same folder. ApexLive.exe alone requires the matching WebView2 DLLs already installed. Your garage is stored separately in Local AppData.
+
+          **Getting started** — Enable Car Dash on 127.0.0.1 port 5300 in FH6. Open Tune, enter your settings and select Save & start test. After driving, finish the test and tick the adjustments you made in FH6.
+
+          Unsigned community build. Keep security protections enabled. Automated checks use simulated telemetry.
+          END
+          gh release create "$tag" ApexLive-Windows-x64.zip ApexLive.exe SHA256SUMS.txt --target "$GITHUB_SHA" --title "Apex Live $tag • Windows x64" --notes-file notes.md

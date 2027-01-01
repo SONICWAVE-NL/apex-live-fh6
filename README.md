@@ -1,5 +1,9 @@
 # Apex Live for FH6
 
+[Download Apex Live for Windows x64](https://github.com/SONICWAVE-NL/apex-live-fh6/releases/latest/download/ApexLive-Windows-x64.zip) · [Releases and checksums](https://github.com/SONICWAVE-NL/apex-live-fh6/releases/latest)
+
+Extract all files together. Open ApexLive.exe on Windows x64 with .NET Framework 4.8 and the Microsoft Edge WebView2 Runtime installed. The standalone EXE is an update for an installation with matching DLLs. GitHub publishes a new release after a successful push or manual workflow run on main. Pull requests only run checks.
+
 An unofficial Windows companion for Forza Horizon 6. It listens to local Car Dash telemetry, tracks tests by car, and suggests one road-grip adjustment at a time. The standalone HTML calculator also provides event-specific starting points.
 
 **Build status** — The simulated UDP and garage tests passed. Sophos Home flagged local Windows GUI builds as Generic ML PUA, including a build without keyboard automation. The cause is unresolved. GitHub Actions produces unsigned development artifacts. Keep security protections enabled. The updated garage has not been validated in a live game.
@@ -78,6 +82,12 @@ Car names use [Martin Refseth’s FH6 ordinal catalog](https://gist.github.com/H
 
 Open 5 Tune or press S after entering Free Roam. Select each category and enter the current values from FH6, leaving unavailable parts blank. The sliders are approximate guides. Enter exact numbers in the value boxes. Pressure can be entered in PSI or bar. Ride height per click is optional. All other dimensions should match the units used in the game.
 
-Save & start test creates a version of the entered settings and resets the counters. Drive on pavement above 35 km/h. Include braking, turns and high-power exits. At 600 moving samples the editor starts proposing a separate road-grip setup. Finish test locks the result until the next reset. Garage stores an AutoTune file containing the proposed values, evidence and original settings. Copy suggested tune to draft lets you review the proposed setup. Make the changes in FH6 before saving the next test. No settings are sent to the game.
+Save & start test creates a version of the entered settings and resets the counters. Drive on pavement above 35 km/h. Include braking, turns and high-power exits. At 600 moving samples the editor starts proposing a separate road-grip setup. Finish test locks the result until the next reset. Garage stores an AutoTune file containing the proposed values, evidence and original settings. Make the changes in FH6, tick Changed in FH6 on the corresponding recommendations, then save the checked changes. Unchecked values stay as tested. Drive the same route with the same assists and weather to compare recorded percentages. No settings are sent to the game.
 
 Active slip imbalance can reduce the relevant anti-roll bar by 0.5. Frequent slip under power can reduce acceleration lock by three percentage points. Possible wheel lock can reduce brake pressure by three points. Frequent compression adds two height increments if the increment is known. Heat and general grip warnings call for inspection. Unmeasured settings are left blank. This is a conservative starting point for retesting, not an optimal setup guarantee.
+
+## Reading the recommendations
+
+Numeric proposals are ordered by control type, starting with braking and suspension travel. An amber card describes the symptom, setting and suggested trial. A tick means you made that change in FH6. Green cards are selected. Lock unavailable controls before starting. Checklists persist locally. Each confirmed set creates a new Settings version and a Checklist report. Comparison percentages describe the recorded runs. Changes in driving style or conditions can also affect them.
+
+The grip detector uses packet timestamps, axle slip, steering, yaw, throttle and braking. It groups sustained events, discounts abrupt inputs and filters likely kerb, water, handbrake and unloaded-suspension events. Corner phase labels are estimates. Drift practice suppresses road-grip balance corrections. Choose the mode before saving the baseline. This tool cannot determine driver intent or guarantee a faster setup.
