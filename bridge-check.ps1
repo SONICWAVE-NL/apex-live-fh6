@@ -36,21 +36,24 @@ window.chrome=window.chrome||{}
 window.chrome.webview={addEventListener:(k,fn)=>receive=fn,postMessage:m=>ops.push(m)}
 </script>
 "@
+$labels=([regex]::Match((Get-Content Telemetry.cs -Raw),'fields=\("([^"]+)"')).Groups[1].Value.Split('|') | ConvertTo-Json -Compress
 $check = @"
 <script>
-const setup=Array(37).fill(null);setup[34]='65'
+const setup=Array(37).fill(null);setup[35]="20";setup[34]='65'
 const auto=setup.slice();auto[34]='62'
-const sample={init:true,keys:setup.map((x,i)=>'Setting '+i),values:setup,drive:'RWD',frames:610,finished:true,proposal:{values:auto,changes:1,notes:['Test']}}
+const sample={init:true,keys:$labels,values:setup,drive:'RWD',frames:610,finished:true,proposal:{values:auto,changes:1,notes:['Rear slip on power  24% (72/300)  /  Rear accel %  65 → 62']}}
 receive({data:sample})
 if(document.querySelectorAll('nav button').length!==9)throw Error('Missing tabs')
 document.getElementById('use').click()
 if(document.getElementById('v34').value!=='62'||document.getElementById('v32'))throw Error('Draft failed')
 document.getElementById('save').click()
 if(JSON.parse(JSON.parse(ops.pop()).values)[34]!=='62')throw Error('Retest failed')
-document.title='TUNE_PASS'
+receive({data:sample});document.title='TUNE_PASS'
 </script>
 "@
 $page=(Get-Content Tune.html -Raw).Replace('<script>',"$stub<script>").Replace('</html>',"$check</html>")
 $page | Set-Content -Encoding utf8 bridge-check.html
 $out=& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-first-run "--user-data-dir=$env:RUNNER_TEMP\test-edge" --dump-dom $url 2>$null | Out-String
 if(!($out -match '<title>TUNE_PASS</title>')){throw 'Tune editor test failed'}
+
+& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-first-run "--user-data-dir=$env:RUNNER_TEMP\test-edge" --window-size=1100,660 "--screenshot=$PWD\preview-editor.png" $url 2>$null | Out-Null

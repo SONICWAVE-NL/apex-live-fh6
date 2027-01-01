@@ -64,9 +64,9 @@ partial class Apex {
             Invalidate();
         }
         public void UpdateEditor(){
-            if(!tuning)return;
+            if(!tuning){if(page==4&&a.folder!=""&&calc==null&&!loading)SwitchPage(4);return;}
             if(activeDir!=a.folder){CloseCalc();page=0;return;}
-            try{TuneUpdate(false);}catch(Exception ex){CloseCalc();MessageBox.Show(this,ex.Message);}
+            try{TuneUpdate(false);}catch(Exception ex){CloseCalc();page=0;MessageBox.Show(this,ex.Message);}
         }
         async void Calculator(bool editor=false){
             if(loading)return;
@@ -127,5 +127,6 @@ partial class Apex {
         }
     }
 }
+
 
 

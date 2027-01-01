@@ -73,3 +73,11 @@ The bottom bar displays the local UDP connection, sample count, Reset run, Garag
 Reset run after applying the desired changes manually in FH6. Each test keeps a copy of the calculator proposal at its start, separately from the saved numeric targets. This does not establish that the settings were applied in the game. The Tune and Log tabs show suggestions and threshold crossings. Test reports and sampled CSV files stay in the local garage. Selecting Garage and then Open files opens the current vehicle folder.
 
 Car names use [Martin Refseth’s FH6 ordinal catalog](https://gist.github.com/HDR/0659d1717bc61504bf83750628963f4f) under the [MIT license](Cars-LICENSE.txt). Unlisted models retain a numeric ID. Vehicles with the same model ID, PI and drivetrain share a garage entry.
+
+## Setup editor and automatic tune
+
+Open 5 Tune or press S after entering Free Roam. Select each category and enter the current values from FH6, leaving unavailable parts blank. The sliders are approximate guides. Enter exact numbers in the value boxes. Pressure can be entered in PSI or bar. Ride height per click is optional. All other dimensions should match the units used in the game.
+
+Save & start test creates a version of the entered settings and resets the counters. Drive on pavement above 35 km/h. Include braking, turns and high-power exits. At 600 moving samples the editor starts proposing a separate road-grip setup. Finish test locks the result until the next reset. Garage stores an AutoTune file containing the proposed values, evidence and original settings. Copy suggested tune to draft lets you review the proposed setup. Make the changes in FH6 before saving the next test. No settings are sent to the game.
+
+Active slip imbalance can reduce the relevant anti-roll bar by 0.5. Frequent slip under power can reduce acceleration lock by three percentage points. Possible wheel lock can reduce brake pressure by three points. Frequent compression adds two height increments if the increment is known. Heat and general grip warnings call for inspection. Unmeasured settings are left blank. This is a conservative starting point for retesting, not an optimal setup guarantee.

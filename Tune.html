@@ -4,13 +4,13 @@
 *{box-sizing:border-box}body{margin:0;background:#0c121b;color:#f4f7fb;font:14px "Segoe UI",sans-serif;--lime:#bef953;--blue:#66d4f6;--ink:#1a2330;--gold:#ffc34f;color-scheme:dark}
 main{padding:10px 2.2vw 22px;max-width:1450px;margin:auto}button,input,select{font:inherit;color:inherit;border:1px solid #3a4b60;border-radius:4px;padding:9px;background:#101926}button{font-weight:650;cursor:pointer}button:hover,input:focus{border-color:var(--blue)}button:disabled{opacity:.48;cursor:default}
 nav,.row,footer{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-nav button{flex:1;background:var(--ink);border:0;font-size:13px;padding:11px 6px;white-space:nowrap}button.active,.primary{background:var(--lime);color:#112009;border-color:transparent}
+nav{position:sticky;top:0;background:#0c121b;z-index:2}nav button{flex:1;background:var(--ink);border:0;font-size:13px;padding:11px 6px;white-space:nowrap}button.active,.primary{background:var(--lime);color:#112009;border-color:transparent}
 .row{justify-content:space-between;margin:13px 0}h1{font-size:23px;margin:0;font-style:italic}h2{font-size:17px;margin:0}small,b{font-size:12px;letter-spacing:1px;color:var(--blue);font-weight:700}
 .grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(255px,1fr);gap:14px}section,aside{background:var(--ink);padding:14px;border-radius:6px;min-width:0}
 .control{display:grid;grid-template-columns:minmax(105px,1fr) minmax(70px,1.6fr) 95px;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #304055}
 .control label{font-weight:600}.control input{width:100%;min-width:0}input[type=range]{accent-color:var(--lime);padding:0;cursor:pointer}.blank{opacity:.35}input[type=number]{font-weight:650;text-align:right;font-size:16px}
 p{margin:9px 0;color:#b9c9dc;line-height:1.45;font-size:13px}#changes{color:var(--gold);font-weight:650}.change{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #334455}.change span{white-space:nowrap}
-progress{width:100%;height:8px;accent-color:var(--lime)}footer{margin-top:13px;gap:9px}#feedback{color:var(--blue);min-height:20px}#inc{width:100px}#use{width:100%;color:var(--gold)}.test{max-height:300px;overflow:auto}#state{color:var(--lime)}#modes{font-weight:600}#finish{margin-left:auto}#bar{height:4px;background:var(--lime);width:45px;margin-bottom:12px}#extra label{display:flex;align-items:center;gap:10px;margin-top:12px}
+progress{width:100%;height:8px;accent-color:var(--lime)}footer{margin-top:13px;gap:9px;position:sticky;bottom:0;background:#0c121b;padding:9px 0;z-index:2}#feedback{color:var(--blue);min-height:20px}#inc{width:100px}#use{width:100%;color:var(--gold)}.test{max-height:300px;overflow:auto}#state{color:var(--lime)}#modes{font-weight:600}#finish{margin-left:auto}#bar{height:4px;background:var(--lime);width:45px;margin-bottom:12px}#extra label{display:flex;align-items:center;gap:10px;margin-top:12px}
 @media(max-width:750px){.grid{grid-template-columns:1fr}.control{gap:7px}nav button{font-size:12px}main{padding:8px}#finish{margin-left:0}}
 </style>
 <main>
@@ -88,7 +88,7 @@ function draw(){
   $('inc').value=inc;$('inc').oninput=()=>{inc=$('inc').value;changed()}
  }
 }
-sections.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>{if(data){category=i;draw()}};$('tabs').append(b)})
+sections.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>{if(data){category=i;draw();scrollTo(0,0)}};$('tabs').append(b)})
 function update(d){
  data=d
  if(d.init){
@@ -116,7 +116,7 @@ function update(d){
   for(const s of d.proposal.notes){let p=document.createElement('p');p.textContent=s;$('notes').append(p)}
  }
  $('use').disabled=!ready||!d.proposal.changes||!d.finished
- if(ready&&!d.finished)$('feedback').textContent='The proposed tune updates as you drive. Finish test to freeze your results.'
+ if(ready&&!d.finished&&!dirty)$('feedback').textContent='The proposed tune updates as you drive. Finish test to freeze your results.'
 }
 $('save').onclick=()=>{if(data)send({cmd:'save',values:JSON.stringify(values),inc})}
 $('discard').onclick=()=>{if(!dirty||confirm('Discard edits and load the saved setup?')){send({cmd:'discard'});$('feedback').textContent='Saved setup restored.'}}
@@ -132,3 +132,4 @@ $('use').onclick=()=>{
 host.addEventListener('message',e=>{if(typeof e.data==='string')$('feedback').textContent=e.data;else update(e.data)})
 send('ready')
 </script></html>
+
