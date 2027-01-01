@@ -120,7 +120,7 @@ partial class Apex:Form {
  try{udp=new UdpClient(new IPEndPoint(IPAddress.Loopback,5300));}catch(SocketException){state.Text="Port 5300 unavailable. Close other listeners and restart.";return;}
  tick.Interval=50;tick.Tick+=delegate{Poll();if(scope!=null&&!scope.IsDisposed){scope.UpdateEditor();scope.Invalidate();}};tick.Start();
  }
- void Reset(){SaveRun();finished=false;EndGrip();incidents.Clear();ClearFindings();frames=corners=push=loose=fullF=fullR=power=spin=0;action.Text="Read-only telemetry. Verify each change on the same road.\nUse Reset run after each change. The app cannot see which slider is selected.";Recommend();StartRun();}
+ void Reset(){SaveRun();finished=false;evidence=new Evidence();EndGrip();incidents.Clear();ClearFindings();frames=corners=push=loose=fullF=fullR=power=spin=0;action.Text="Read-only telemetry. Verify each change on the same road.\nUse Reset run after each change. The app cannot see which slider is selected.";Recommend();StartRun();}
  protected override void OnFormClosing(FormClosingEventArgs e){SaveRun();if(udp!=null)udp.Close();base.OnFormClosing(e);}
  void Poll(){
  try{IPEndPoint ep=null;for(int n=0;n<100&&udp.Available>0;n++)Read(udp.Receive(ref ep));}
@@ -183,10 +183,11 @@ partial class Apex:Form {
  if(a.step!=new[]{-5,-5,-3,2,0}[k])Environment.Exit(1);
  p[212]=1;a.Read(p);if(a.frames!=1)Environment.Exit(2);
  }
- a.SaveRun();if(Directory.GetDirectories(a.root).Length!=2||Directory.GetFiles(a.root,"Tune *.txt",SearchOption.AllDirectories).Length!=2||Directory.GetFiles(a.root,"Plan *.txt",SearchOption.AllDirectories).Length<4||Directory.GetFiles(a.root,"Test *.txt",SearchOption.AllDirectories).Count(f=>File.ReadAllText(f).Contains("TESTED"))<5)Environment.Exit(3);a.TestScope();a.TestLink();a.TestAuto();a.TestGrip();a.TestChecks();Console.WriteLine("Passed");
+ a.SaveRun();if(Directory.GetDirectories(a.root).Length!=2||Directory.GetFiles(a.root,"Tune *.txt",SearchOption.AllDirectories).Length!=2||Directory.GetFiles(a.root,"Plan *.txt",SearchOption.AllDirectories).Length<4||Directory.GetFiles(a.root,"Test *.txt",SearchOption.AllDirectories).Count(f=>File.ReadAllText(f).Contains("TESTED"))<5)Environment.Exit(3);a.TestScope();a.TestLink();a.TestAuto();a.TestGrip();a.TestChecks();a.TestEvidence();Console.WriteLine("Passed");
  }
  }
 }
+
 
 
 

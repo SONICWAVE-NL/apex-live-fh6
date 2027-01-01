@@ -30,7 +30,7 @@ partial class Apex {
         File.AppendAllText(path,trace.ToString());trace.Clear();
     }
     void Collect(byte[] p,int drive,bool clean){
-        if(frames%6==0){
+        if(frames%6==0){evidence.Live(p);
             trace.AppendFormat(CultureInfo.InvariantCulture,"{0},{1:F1},{2:F0},{3},{4},{5},{6},{7:F2}",BitConverter.ToUInt32(p,4),F(p,256)*3.6,F(p,16),p[319],p[315],p[316],(sbyte)p[320],F(p,20));
             foreach(int start in new[]{68,180,268})for(int i=0;i<4;i++){
                 double v=F(p,start+i*4);trace.AppendFormat(CultureInfo.InvariantCulture,",{0:F3}",start==268?(v-32)/1.8:v);
@@ -152,5 +152,6 @@ partial class Apex {
         }
     }
 }
+
 
 

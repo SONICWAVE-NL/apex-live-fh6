@@ -21,13 +21,13 @@ partial class Apex {
         var choices=new Dictionary<int,Finding>();
         foreach(var f in current.Values)if(!choices.ContainsKey(f.Field))choices.Add(f.Field,f);
         foreach(var item in incidents.Values.OrderByDescending(x=>x.seconds)){
-            if(item.field<0||item.count-item.abrupt<2||item.seconds<.45||driftMode)continue;
+            if(item.field<0||item.count-item.abrupt<2||item.seconds<.45||driftMode||item.abrupt*2>item.count||item.title.Contains("wheelspin"))continue;
             int k=item.field;
             choices[k]=new Finding{Name=item.title,Field=k,Action=k==18||k==19?"-0.5":"-3 points",Evidence=item.count+" events, "+item.seconds.ToString("0.0")+" s"};
         }
         foreach(var f in choices.Values){
             int i=f.Field;
-            if(locks[i]||driftMode&&i!=22&&i!=23&&i!=31)continue;
+            if(i==32||i==34){if(!incidents.Values.Any(e=>e.field==i&&e.title.StartsWith("Power ")&&e.count-e.abrupt>=2&&e.abrupt*2<=e.count&&e.seconds>=.45))continue;}if(locks[i]||driftMode&&i!=22&&i!=23&&i!=31)continue;
             string old=targets[i], next=Proposed(i,old,f.Action);
             double h,delta;
             if((i==22||i==23)&&double.TryParse(old,NumberStyles.Float,inv,out h)&&double.TryParse(heightStep,NumberStyles.Float,inv,out delta)&&delta>0)
@@ -37,6 +37,10 @@ partial class Apex {
             if(next!=""){result.values[i]=next;result.changes++;}
             result.cards.Add(new Card{field=i,title=f.Name,setting=fields[i],why=f.Evidence,from=old??"—",to=next,
                 change=f.Action,reason=Explain(i),priority=(next==""?20:0)+(i==31?0:i==22||i==23?1:i>=32?2:i>=18?3:5)});
+        }
+        if(result.changes==0){
+            var gear=GearTrial(evidence);
+            if(gear!=null){result.cards.Add(gear);result.values[gear.field]=gear.to;result.changes++;}
         }
         result.cards=result.cards.OrderBy(c=>c.priority).ToList();
         if(result.cards.Count==0)result.notes.Add("No clear change for the available controls. Keep the current setup.");
@@ -83,12 +87,12 @@ partial class Apex {
     void TestAuto(){
         var vals=new string[fields.Length];vals[18]="28";vals[22]="10";vals[34]="65";vals[0]="29";
         BeginSetup(vals,"0.1");
-        frames=600;fullF=50;power=200;spin=70;corners=210;push=100;Evaluate();
+        incidents["Power oversteer · exit"]=new Episode{field=34,count=3,seconds=1,title="Power oversteer · exit"};frames=600;fullF=50;power=200;spin=70;corners=210;push=100;Evaluate();
         var r=Generate();
         if(r.changes!=3||r.values[22]!="10.2"||r.values[18]!="27.5"||r.values[34]!="62"||r.values[0]!="29"||targets[34]!="65")throw new Exception("Bad proposal");
         SaveRun();
         if(!Directory.GetFiles(folder,"AutoTune *.txt").Any())throw new Exception("Missing tune");
-        spin=0;Evaluate();if(Generate().values[34]!="65")throw new Exception("Stale change");
+        incidents.Clear();spin=0;Evaluate();if(Generate().values[34]!="65")throw new Exception("Stale change");
         BeginSetup(r.values,"0.1");
         if(frames!=0||LoadTargets()[34]!="62"||Generate().changes!=0)throw new Exception("Retest failed");
     }
@@ -137,6 +141,7 @@ partial class Apex {
         }
     }
 }
+
 
 
 

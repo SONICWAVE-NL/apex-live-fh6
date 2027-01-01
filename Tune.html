@@ -29,6 +29,19 @@ progress{width:100%;height:8px;accent-color:var(--lime)}footer{margin-top:13px;g
 #use:enabled{color:#102000;background:var(--lime);border-color:var(--lime)}
 #comparison{font-size:14px;line-height:1.55}.fix strong{font-size:16px}
 #caption{color:white;font-weight:600}.test{max-height:345px}
+
+.test{max-height:none;overflow:visible}
+.grid{grid-template-columns:minmax(0,1.3fr) minmax(365px,1fr);align-items:start}
+@media(max-width:850px){.grid{grid-template-columns:1fr}aside{grid-row:1}}
+.fix{padding:12px 15px}.fix h3{margin:4px 0 8px;font-size:18px;color:white}
+.fix .numbers{display:grid;grid-template-columns:1fr 25px 1fr;align-items:center;font-size:25px;line-height:1.25;color:white}
+.numbers small{display:block;color:#a6bad1;font-size:10px}.numbers span:last-child{color:var(--lime)}
+.fix label{margin:4px 0 0}.fix p{font-size:14px;color:#cddbe7;line-height:1.35}
+#details{margin-top:12px;color:#b9c9dc}summary{cursor:pointer}#details[hidden],button[hidden]{display:none}
+#caption{color:var(--blue)}#samples{margin:4px 0}#grip:empty{display:none}
+#use{margin-top:4px}.fix small{font-size:11px}
+.control.suggest{border-left:3px solid var(--gold);padding-left:6px}
+button.alert:not(.active){border-bottom:3px solid var(--gold)}.next{color:var(--gold);font-size:12px;display:block}
 </style>
 <main>
 <nav id="tabs"></nav>
@@ -37,10 +50,10 @@ progress{width:100%;height:8px;accent-color:var(--lime)}footer{margin-top:13px;g
 <section><div id="bar"></div><small>CURRENT SETUP &nbsp; / &nbsp; ENTER YOUR FH6 VALUES</small>
 <div id="controls"></div><div id="extra"></div><p id="hint"></p>
 <p>Lock a setting to exclude it from the next test. Leave unknown values blank. Slider ranges are guides. Type exact values using your in-game units.</p></section>
-<aside><h2>Recommended tune</h2><p id="grip"></p><p id="samples"></p><progress id="progress" max="600" value="0"></progress>
-<div id="comparison"></div><p id="caption"></p><div class="test"><div id="changes"></div><div id="notes"></div></div>
+<aside><h2 id="verdict">Road test</h2><p id="grip"></p><p id="samples"></p><progress id="progress" max="600" value="0"></progress>
+<div id="comparison"></div><p id="caption"></p><div class="test"><div id="changes"></div></div>
 <button id="use" disabled>Save checked tune</button>
-<p>Make the change in FH6, then tick it here. Saving updates Apex only. Unchecked settings stay the same.</p></aside>
+<details id="details"><summary>Evidence and other observations</summary><div id="notes"></div></details></aside>
 </div>
 <footer><button id="save" class="primary">Save &amp; start test</button><button id="discard">Restore saved</button><button id="garage">Garage</button><button id="finish" disabled>Finish test</button></footer>
 <p id="feedback" role="status">Enter your current tune, then save and drive. Your original stays in Garage.</p>
@@ -102,7 +115,7 @@ function draw(){
  $('controls').replaceChildren();$('extra').replaceChildren()
  Array.from($('tabs').children).forEach((el,k)=>el.className=k===category?'active':'')
  for(let i=bounds[category];i<bounds[category+1];i++)row(i)
- $('hint').textContent=hints[category]
+ markRows();$('hint').textContent=hints[category]
  if(category===0){
   const button=document.createElement('button');button.textContent=bar?'Switch to PSI':'Switch to bar'
   button.onclick=()=>{bar=!bar;draw()};$('extra').append(button)
@@ -120,6 +133,7 @@ function countChecks(){
 }
 function plain(c){
  const name=c.title.toLowerCase()
+ if(c.field>=3&&c.field<=12)return c.title
  if(name.includes('wheelspin')||name.includes('slip on power'))return c.field===32?'Front tires spin when you accelerate':'Rear tires spin when you accelerate'
  if(name.includes('lift oversteer'))return 'The rear steps out when you lift off'
  if(name.includes('oversteer'))return name.includes('power')?'The rear slides as you accelerate out of turns':'The rear slides in corners'
@@ -128,6 +142,9 @@ function plain(c){
  if(c.field===31)return 'A wheel may be locking under braking'
  return c.title
 }
+function group(i){return bounds.findIndex((v,k)=>i>=v&&i<bounds[k+1])}
+function note(text){const line=document.createElement('p');line.textContent=text;$('notes').append(line)}
+let lastList='',markRows=()=>{}
 function update(d){
  data=d
  if(d.init){
@@ -150,23 +167,61 @@ function update(d){
  $('changes').replaceChildren();$('notes').replaceChildren();$('comparison').replaceChildren()
  const review=d.checklist
  selected=new Set(review?.chosen||[])
- const cards=review?.cards||d.proposal.cards||[]
+ const all=review?.cards||d.proposal.cards||[]
+ const cards=all.filter(c=>c.to&&String(c.to)!==String(c.from))
+ const show=!!review||ready
+ const actionable=show&&cards.length>0
+ $('verdict').textContent=actionable?(cards.length===1?'One change to test':cards.length+' changes to test'):show?'Keep your current settings':'Road test'
+ $('state').textContent=review&&!d.finished?'LAST TEST':d.finished?'TEST FINISHED':ready?'TESTING':saved?'COLLECTING':'ENTER SETTINGS'
+ $('samples').textContent=review&&!d.finished?'Last finished test • '+d.frames+' samples in new run':saved?d.frames+' samples'+(ready?'':' / 600 needed'):'Enter your settings on the left.'
+ $('grip').textContent=review?'':d.grip||''
+ $('progress').hidden=!!review||ready
+ $('use').hidden=!actionable||!review
+ const list=JSON.stringify(cards.map(c=>[c.field,c.to]))
+ if(d.init||list!==lastList){
+  lastList=list
+  if(d.init&&review&&cards.length&&!dirty)category=group(cards[0].field)
+  draw()
+ }
+ function marks(){
+  Array.from($('tabs').children).forEach((el,k)=>el.classList.toggle('alert',cards.some(c=>group(c.field)===k)))
+  for(const c of cards){
+   const el=$('v'+c.field)
+   if(!el)continue
+   const row=el.parentElement
+   row.classList.add('suggest')
+   if(!row.querySelector('.next')){
+    const next=document.createElement('span');next.className='next';next.textContent='Try '+c.to
+    row.querySelector('label').append(next)
+   }
+  }
+ }
+ markRows=marks;marks()
  for(const text of d.comparison||[]){const node=document.createElement('div');node.textContent=text;$('comparison').append(node)}
- $('caption').textContent=review&&!d.finished?'Previous test • finish this run to replace it':d.finished?'Check only what you changed in FH6':ready?'Finish test to unlock the checklist':'Save your setup and drive to get suggestions.'
- if(ready||review){
+ $('caption').textContent=actionable?(review?'Try one change in FH6. Tick it when done.':'Finish the test to save changes.'):show?'No setting has enough evidence for a change.':'Drive above 35 km/h. Include braking, corners and acceleration.'
+ if(show){
+  const tire=all.some(c=>c.field<=1)
+  if(tire)note('Tire slip or heat was high. This does not tell us whether to raise or lower the pressure.')
+  for(const c of all.filter(c=>!c.to&&c.field>1))note(c.setting+' • '+(c.from==='—'?'Enter your current value before testing.':c.field===22||c.field===23?'Enter the ride height change per click, then retest.':'Check the adjustment limit.'))
+  if(!actionable){
+   const p=document.createElement('p')
+   p.textContent=tire?'Leave pressure unchanged. Let the tires cool and repeat three straight accelerations with steady steering.':'Repeat three similar corners and exits on dry pavement. Change one thing at a time.'
+   $('changes').append(p)
+  }
   cards.forEach((c,j)=>{
    const card=document.createElement('div')
    card.className='fix'
    const add=(tag,text)=>{let el=document.createElement(tag);el.textContent=text;card.append(el);return el}
-   add('small',(j===0?'TRY FIRST':'NEXT OPTION')+'    /    '+c.why)
-   add('strong',plain(c))
-   const where=c.field>=32?'Differential':c.field===31?'Brakes':c.field>=22?'Springs':c.field>=18?'Anti-roll bars':'Tires'
+   const gear=c.field>=3&&c.field<=12
    const setting=c.field===34?'Rear acceleration':c.field===32?'Front acceleration':c.setting
-   add('div',where+' › '+setting)
-   if(c.to)add('strong',c.from+' → '+c.to+'   ('+c.change+')')
-   else if(c.change.startsWith('Check'))add('div','Inspect only. No pressure change suggested.')
-   else add('div',c.change+' • '+(c.from==='—'?'Enter your current value for a target.':'Check your slider range or height step.'))
-   add('p',c.reason)
+   add('small',gear?'OPTIONAL TEST • LIMITED EVIDENCE':j===0?'TEST FIRST':'ALTERNATIVE TEST')
+   add('h3',sections[group(c.field)]+'  ›  '+setting)
+   const nums=add('div','');nums.className='numbers'
+   nums.innerHTML='<span><small>CURRENT</small></span><span>→</span><span><small>TRY</small></span>'
+   nums.firstChild.append(c.from);nums.lastChild.append(c.to)
+   add('p',plain(c)+'. '+(gear?c.why:c.reason))
+   if(gear)add('p','Repeat three straight pulls. Keep this only if wheelspin drops without slower acceleration.')
+   note(setting+' • '+c.why+' '+(gear?c.reason:'This is a trial adjustment, not a measured optimum.'))
    if(c.to){
     const l=add('label',''),box=document.createElement('input')
     box.type='checkbox';box.checked=selected.has(c.field);box.disabled=!review
@@ -180,9 +235,9 @@ function update(d){
    }
    $('changes').append(card)
   })
-  if(!review||d.finished)for(const text of d.proposal.notes){let p=document.createElement('p');p.textContent=text;$('notes').append(p)}
+  if(!review||d.finished)for(const text of d.proposal.notes)note(text)
  }
- countChecks()
+ $('details').hidden=!$('notes').childElementCount;countChecks()
  if(ready&&!d.finished&&!dirty)$('feedback').textContent='Finish test when you have repeated the same corners and exits.'
 }
 $('save').onclick=()=>{if(data)send({cmd:'save',values:JSON.stringify(values),inc,...options()})}

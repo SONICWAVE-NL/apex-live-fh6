@@ -23,10 +23,10 @@ partial class Apex {
         }catch(Exception e){Problem(e);return null;}
     }
     void ResumeReview(){
-        review=LoadReview(reviewPath);comparison=LoadReview(comparePath);
+        review=LoadReview(reviewPath);comparison=LoadReview(comparePath);RefreshOldReview();
     }
     double Metric(int i){
-        int n=0,total=0,min=0;
+        if(IsGear(i)){var p=evidence.gears[i-2];return p.samples>=5&&p.attempts>=2?100.0*p.hits/p.samples:-1;}int n=0,total=0,min=0;
         switch(i){
             case 18:case 19:n=i==18?push:loose;total=corners;min=180;break;
             case 22:case 23:n=i==22?fullF:fullR;total=frames;min=600;break;
@@ -37,7 +37,7 @@ partial class Apex {
         return total>0&&total>=min?100.0*n/total:-1;
     }
     string MetricName(int i){
-        if(i==18||i==19)return i==18?"Front push in turns":"Rear slip in turns";
+        if(IsGear(i))return "Straight wheelspin in "+fields[i];if(i==18||i==19)return i==18?"Front push in turns":"Rear slip in turns";
         if(i==22||i==23)return i==22?"Front suspension at limit":"Rear suspension at limit";
         if(i==31)return "Possible lock while braking";
         return i==32?"Front wheelspin under power":"Rear wheelspin under power";
@@ -86,7 +86,7 @@ partial class Apex {
     void TestChecks(){
         Reset();
         var v=new string[37];v[18]="20";v[19]="30";v[34]="65";
-        BeginSetup(v,"");frames=610;power=200;spin=70;corners=210;push=100;Evaluate();
+        BeginSetup(v,"");incidents["Power oversteer · exit"]=new Episode{field=34,count=3,seconds=1,title="Power oversteer · exit"};frames=610;power=200;spin=70;corners=210;push=100;Evaluate();
         finished=true;CreateChecklist();SelectChecks(new[]{34});ResumeReview();
         if(review==null||review.chosen.Count!=1)throw new Exception("Lost selection");
         SaveChecks();ResumeReview();
@@ -95,3 +95,4 @@ partial class Apex {
         if(!Compare().First().Contains("Less frequent"))throw new Exception("Comparison missing");
     }
 }
+

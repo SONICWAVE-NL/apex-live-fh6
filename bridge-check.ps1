@@ -52,7 +52,14 @@ if(JSON.parse(ops.pop()).cmd!=='check')throw Error('Checkbox')
 document.getElementById('use').click()
 const applied=JSON.parse(ops.pop())
 if(applied.cmd!=='apply'||applied.ids!=='[34]')throw Error('Partial save failed')
-document.getElementById('feedback').textContent='Simulated test • road grip';document.title='TUNE_PASS'
+sample.checklist={cards:[{field:1,title:'Tire slip',to:'',from:'30'}],chosen:[]}
+receive({data:sample})
+if(document.querySelector('.fix')||!document.getElementById('use').hidden)throw Error('False adjustment')
+setup[6]='1.31';setup[7]='1.02';setup[8]='0.81'
+sample.checklist.cards.unshift({field:7,title:'Both rear tires spun in gear 5',from:'1.02',to:'0.99',setting:'Gear 5',why:'4 of 8 sampled readings across 2 separate bursts.',reason:'Repeat three pulls.'})
+receive({data:sample})
+if(!document.querySelector('.numbers')||document.getElementById('v7').value!=='1.02')throw Error('Missing target')
+document.getElementById('feedback').textContent='Simulated road test';document.title='TUNE_PASS'
 </script>
 "@
 $page=(Get-Content Tune.html -Raw).Replace('<script>',"$stub<script>").Replace('</html>',"$check</html>")
@@ -61,5 +68,6 @@ $out=& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless
 if(!($out -match '<title>TUNE_PASS</title>')){throw 'Tune editor test failed'}
 
 & "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-first-run "--user-data-dir=$env:RUNNER_TEMP\test-edge" --window-size=1100,660 "--screenshot=$PWD\preview-editor.png" $url 2>$null | Out-Null
+
 
 
