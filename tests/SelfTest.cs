@@ -40,6 +40,7 @@ partial class Apex
         using (var sender = new UdpClient())
         {
             receiver.Client.ReceiveTimeout = 1000;
+            udp = receiver; // previews show the connected state
             for (int k = 0; k < 5; k++)
             {
                 Reset();
