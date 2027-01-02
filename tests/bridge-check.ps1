@@ -1,3 +1,4 @@
+# Checks the messages between the app and its two web pages in headless Edge. Run from the project folder.
 $ErrorActionPreference='Stop'
 $start=@'
 <script>
@@ -22,12 +23,11 @@ if(writes.length!==2||writes[0].save!=='draft'||writes[1].save!=='version'||JSON
 document.title='BRIDGE_PASS'
 </script>
 '@
-$page=(Get-Content FH6-Tuner.html -Raw).Replace('<script>',"$start<script>").Replace('</html>',"$end</html>")
+$page=(Get-Content web/FH6-Tuner.html -Raw -Encoding utf8).Replace('<script>',"$start<script>").Replace('</html>',"$end</html>")
 $page | Set-Content -Encoding utf8 bridge-check.html
 $url=([uri](Resolve-Path bridge-check.html).Path).AbsoluteUri
 $out=& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-first-run "--user-data-dir=$env:RUNNER_TEMP\test-edge" --dump-dom $url 2>$null | Out-String
 if(!($out -match '<title>BRIDGE_PASS</title>')){throw 'Calculator browser bridge failed'}
-
 
 $stub = @"
 <script>
@@ -36,7 +36,8 @@ window.chrome=window.chrome||{}
 window.chrome.webview={addEventListener:(k,fn)=>receive=fn,postMessage:m=>ops.push(m)}
 </script>
 "@
-$labels=([regex]::Match((Get-Content Telemetry.cs -Raw),'fields=\("([^"]+)"')).Groups[1].Value.Split('|') | ConvertTo-Json -Compress
+$settings=[regex]::Match((Get-Content src/Tuning/Settings.cs -Raw -Encoding utf8),'settingNames =\s*\{([^}]*)\}').Groups[1].Value
+$labels=[regex]::Matches($settings,'"([^"]+)"') | ForEach-Object {$_.Groups[1].Value} | ConvertTo-Json -Compress
 $check = @"
 <script>
 const setup=Array(37).fill(null);setup[35]="20";setup[34]='65'
@@ -85,16 +86,12 @@ get('speedUnit').value='km/h';get('speedUnit').onchange()
 if(get('actualSpeed').value!=='150'||get('goalSpeed').value!=='160')throw Error('Unit drift');get('feedback').textContent='Simulated road test';document.title='TUNE_PASS'
 </script>
 "@
-$page=(Get-Content Tune.html -Raw).Replace('<script>',"$stub<script>").Replace('</html>',"$check</html>")
+$page=(Get-Content web/Tune.html -Raw -Encoding utf8).Replace('<script>',"$stub<script>").Replace('</html>',"$check</html>")
 $page | Set-Content -Encoding utf8 bridge-check.html
 $out=& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-first-run "--user-data-dir=$env:RUNNER_TEMP\test-edge" --dump-dom $url 2>$null | Out-String
 if(!($out -match '<title>TUNE_PASS</title>')){throw 'Tune editor test failed'}
 
 & "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-first-run "--user-data-dir=$env:RUNNER_TEMP\test-edge" --window-size=1100,660 "--screenshot=$PWD\preview-editor.png" $url 2>$null | Out-Null
-
-
-
-
 
 $page.Replace("document.title='TUNE_PASS'","document.title='TUNE_PASS';get('reports').open=true") | Set-Content -Encoding utf8 bridge-check.html
 & "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-first-run "--user-data-dir=$env:RUNNER_TEMP\test-edge" --window-size=1100,760 "--screenshot=$PWD\preview-reports.png" $url 2>$null | Out-Null

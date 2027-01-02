@@ -1,0 +1,1219 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Apex • Tune</title>
+  <style>
+    /* Base */
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0c121b;
+      color: #f4f7fb;
+      font:
+        14px 'Segoe UI',
+        sans-serif;
+      color-scheme: dark;
+      --lime: #bef953;
+      --blue: #66d4f6;
+      --ink: #1a2330;
+      --gold: #ffc34f;
+    }
+    main {
+      max-width: 1450px;
+      margin: auto;
+      padding: 12px 2.2vw 22px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 23px;
+    }
+    h2 {
+      margin: 0;
+      font-size: 17px;
+    }
+    p {
+      margin: 9px 0;
+      color: #b9c9dc;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    small,
+    b {
+      color: var(--blue);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+    summary {
+      cursor: pointer;
+    }
+    progress {
+      width: 100%;
+      height: 8px;
+      accent-color: var(--lime);
+    }
+    section,
+    aside {
+      min-width: 0;
+      padding: 16px;
+      background: var(--ink);
+      border: 1px solid #304055;
+      border-radius: 6px;
+    }
+
+    /* Form controls */
+    button,
+    input,
+    select {
+      padding: 9px;
+      background: #101926;
+      border: 1px solid #3a4b60;
+      border-radius: 4px;
+      color: inherit;
+      font: inherit;
+    }
+    button {
+      font-weight: 650;
+      cursor: pointer;
+    }
+    button:hover,
+    input:focus {
+      border-color: var(--blue);
+    }
+    button:disabled {
+      opacity: 0.48;
+      cursor: default;
+    }
+    button[hidden] {
+      display: none;
+    }
+    input[type='range'] {
+      padding: 0;
+      accent-color: var(--lime);
+      cursor: pointer;
+    }
+    input[type='number'] {
+      font-size: 16px;
+      font-weight: 650;
+      text-align: right;
+    }
+
+    /* Layout */
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin: 13px 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(365px, 1fr);
+      align-items: start;
+      gap: 14px;
+    }
+    footer {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 9px;
+      margin-top: 13px;
+      padding: 9px 0;
+      background: #0c121b;
+      border-top: 1px solid #304055;
+    }
+    #finish {
+      margin-left: auto;
+    }
+    #feedback {
+      min-height: 20px;
+      color: var(--blue);
+    }
+
+    /* Heading */
+    .tune-heading {
+      margin: 0 0 12px;
+    }
+    .tune-heading h1 {
+      font-size: 25px;
+    }
+    .tune-heading b {
+      font-size: 13px;
+      letter-spacing: 0;
+    }
+    #modes {
+      font-weight: 600;
+    }
+    #state {
+      color: var(--lime);
+    }
+
+    /* Category tabs */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+      align-items: center;
+      gap: 4px;
+      padding: 4px 0;
+      background: #0c121b;
+    }
+    nav button {
+      min-height: 42px;
+      padding: 11px 6px;
+      background: var(--ink);
+      border: 0;
+      font-size: 13px;
+    }
+    button.active,
+    .primary {
+      background: var(--lime);
+      border-color: transparent;
+      color: #112009;
+    }
+    button.alert:not(.active) {
+      border-bottom: 3px solid var(--gold);
+    }
+
+    /* Settings */
+    .row.setup-heading {
+      margin: 12px 0 9px;
+    }
+    .setup-heading h2 {
+      color: #d8e6f4;
+    }
+    .control {
+      display: grid;
+      grid-template-columns: minmax(105px, 1fr) minmax(70px, 1.3fr) 90px 49px;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 0;
+      border-bottom: 1px solid #304055;
+    }
+    .control label {
+      font-weight: 600;
+    }
+    .control input {
+      width: 100%;
+      min-width: 0;
+    }
+    .control.suggest {
+      padding-left: 6px;
+      border-left: 3px solid var(--gold);
+    }
+    .blank {
+      opacity: 0.35;
+    }
+    .next {
+      display: block;
+      color: var(--gold);
+      font-size: 12px;
+    }
+    .lock {
+      padding: 8px 2px;
+      color: #a6bad1;
+      font-size: 11px;
+    }
+    .lock.on {
+      background: #ffc34f;
+      color: #121923;
+    }
+    #extra label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    #inc {
+      width: 100px;
+    }
+
+    /* Driver reports and gear calculator */
+    #reports,
+    #gearCalc {
+      margin-bottom: 12px;
+      padding: 12px 15px;
+      border: 1px solid #35485c;
+      border-radius: 6px;
+    }
+    #reports {
+      background: #1a2939;
+    }
+    #reports summary {
+      color: var(--blue);
+      font-weight: 700;
+    }
+    .problemRow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 8px;
+      margin: 9px 0;
+    }
+    .problemRow label {
+      flex: 1;
+      min-width: 125px;
+      color: #bed1e4;
+      font-size: 13px;
+    }
+    .problemRow input,
+    .problemRow select {
+      display: block;
+      width: 100%;
+      margin-top: 5px;
+      color: white;
+    }
+    .report {
+      margin-top: 8px;
+      padding: 10px 12px;
+      background: #101926;
+      border-left: 3px solid var(--blue);
+    }
+    .report button {
+      margin-right: 8px;
+    }
+    #gearCalc {
+      background: #101926;
+    }
+    #gearCalc details {
+      margin-top: 12px;
+    }
+    #gearResult {
+      color: var(--lime);
+      font-size: 15px;
+      font-weight: bold;
+    }
+    .gearBar {
+      display: grid;
+      grid-template-columns: 37px 1fr 100px;
+      align-items: center;
+      gap: 10px;
+      margin: 6px 0;
+      font-size: 13px;
+    }
+    .gearBar i {
+      display: block;
+      height: 6px;
+      background: var(--blue);
+    }
+
+    /* Test results */
+    aside h2 {
+      font-size: 21px;
+    }
+    #grip {
+      color: #66d4f6;
+    }
+    #grip:empty {
+      display: none;
+    }
+    #samples {
+      margin: 4px 0;
+    }
+    #comparison {
+      color: var(--lime);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    #caption {
+      color: var(--blue);
+      font-weight: 600;
+    }
+    #changes {
+      color: var(--gold);
+      font-weight: 650;
+    }
+    #use {
+      width: 100%;
+      margin-top: 4px;
+      color: var(--gold);
+    }
+    #use:enabled {
+      background: var(--lime);
+      border-color: var(--lime);
+      color: #102000;
+    }
+    #details {
+      margin-top: 12px;
+      color: #b9c9dc;
+    }
+    #details[hidden] {
+      display: none;
+    }
+
+    /* Recommendation cards */
+    .fix {
+      margin: 10px 0;
+      padding: 12px 15px;
+      background: #111b28;
+      border-left: 3px solid #ffc34f;
+    }
+    .fix.done {
+      background: #192821;
+      border-color: var(--lime);
+    }
+    .fix small {
+      font-size: 11px;
+    }
+    .fix h3 {
+      margin: 4px 0 8px;
+      color: white;
+      font-size: 18px;
+    }
+    .fix p {
+      margin: 5px 0;
+      color: #cddbe7;
+      font-size: 14px;
+      line-height: 1.35;
+    }
+    .fix label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 4px 0 0;
+      padding: 8px 0;
+      color: white;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .fix.done label {
+      color: var(--lime);
+    }
+    .fix input {
+      width: 21px;
+      height: 21px;
+      accent-color: var(--lime);
+    }
+    .fix .numbers {
+      display: grid;
+      grid-template-columns: 1fr 25px 1fr;
+      align-items: center;
+      color: white;
+      font-size: 25px;
+      line-height: 1.25;
+    }
+    .numbers small {
+      display: block;
+      color: #a6bad1;
+    }
+    .numbers span:last-child {
+      color: var(--lime);
+    }
+
+    /* Narrow windows */
+    @media (max-width: 850px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      aside {
+        grid-row: 1;
+      }
+    }
+    @media (max-width: 750px) {
+      .control {
+        gap: 7px;
+      }
+      nav button {
+        font-size: 12px;
+      }
+      #finish {
+        margin-left: 0;
+      }
+      main {
+        padding: 12px 8px 8px;
+      }
+    }
+  </style>
+  <main>
+    <div class="row tune-heading">
+      <h1>Tune</h1>
+      <span id="modes"
+        ><select id="discipline" aria-label="Test mode">
+          <option>Road grip</option>
+          <option>Drift practice</option>
+        </select>
+        &nbsp; / &nbsp; <b id="state">Waiting</b></span
+      >
+    </div>
+    <details id="reports">
+      <summary>Report a handling problem<span id="reportCount"></span></summary>
+      <div class="problemRow">
+        <label>What happens?<select id="problem"></select></label>
+        <label>When?<select id="phase"></select></label>
+        <label>Notes (optional)<input id="reportNote" maxlength="160" placeholder="Turn 4, wet road…" /></label>
+        <button id="addReport" class="primary">Add report</button>
+      </div>
+      <p>Reports stay with this build. A matching test suggestion moves to the top. Try one change at a time.</p>
+      <div id="reportList"></div>
+    </details>
+    <div class="grid">
+      <section>
+        <nav id="tabs" aria-label="Tuning categories"></nav>
+        <div class="row setup-heading"><h2 id="category">Setup</h2></div>
+        <div id="gearCalc" hidden>
+          <h2>Gear ratio calculator</h2>
+          <div class="problemRow">
+            <label>Adjust<select id="gearField"></select></label
+            ><label
+              >Speed unit<select id="speedUnit">
+                <option>km/h</option>
+                <option>mph</option>
+              </select></label
+            >
+          </div>
+          <p>
+            Use top gear for final drive, or select a specific gear. Enter speed at redline from FH6’s gearing graph.
+            Actual speed depends on power and drag.
+          </p>
+          <div class="problemRow">
+            <label>Current speed<input id="actualSpeed" type="number" min="0" step="any" /></label
+            ><label>Target speed<input id="goalSpeed" type="number" min="0" step="any" /></label>
+          </div>
+          <p id="gearResult" role="status"></p>
+          <button id="applyGear" class="primary">Copy ratio to draft</button>
+          <details>
+            <summary>Speed by gear · current → proposed</summary>
+            <div id="gearBars"></div>
+          </details>
+        </div>
+        <div id="controls"></div>
+        <div id="extra"></div>
+        <p id="hint"></p>
+        <p>
+          Lock a setting to exclude it from the next test. Leave unknown values blank. Slider ranges are guides. Type
+          exact values using your in-game units.
+        </p>
+      </section>
+      <aside>
+        <h2 id="verdict">Road test</h2>
+        <p id="grip"></p>
+        <p id="samples"></p>
+        <progress id="progress" max="600" value="0"></progress>
+        <div id="comparison"></div>
+        <p id="caption"></p>
+        <div class="test"><div id="changes"></div></div>
+        <button id="use" disabled>Save checked tune</button>
+        <details id="details">
+          <summary>Evidence and other observations</summary>
+          <div id="notes"></div>
+        </details>
+      </aside>
+    </div>
+    <footer>
+      <button id="save" class="primary">Save &amp; start test</button><button id="discard">Restore saved</button
+      ><button id="garage">Garage</button><button id="finish" disabled>Finish test</button>
+    </footer>
+    <p id="feedback" role="status">Enter your current tune, then save and drive. Your original stays in Garage.</p>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      host = window.chrome.webview,
+      send = (x) => host.postMessage(typeof x === 'string' ? x : JSON.stringify(x))
+
+    // Setting categories. bounds holds the first setting of each category, in the order of settingNames in Settings.cs.
+    const sections = [
+      'Tires',
+      'Gearing',
+      'Alignment',
+      'Anti-roll bars',
+      'Springs',
+      'Damping',
+      'Aero',
+      'Brakes',
+      'Differential',
+    ]
+    const bounds = [0, 2, 13, 18, 20, 24, 28, 30, 32, 37]
+    const hints = [
+      'Pressure is saved in PSI. Switch units to enter bar.',
+      'Enter the final drive and only the gears fitted to your transmission.',
+      'Use negative numbers for negative camber and toe. Angles are in degrees.',
+      'Front and rear roll stiffness affect cornering balance.',
+      'Use your game units. Optional height step converts click recommendations into values.',
+      'Enter rebound first and then bump.',
+      'Enter front and rear downforce in your game units.',
+      'Balance and pressure are percentages.',
+      'Only the differentials fitted to this drivetrain are shown.',
+    ]
+    let locks = Array(37).fill(false),
+      data,
+      values = [],
+      inc = '',
+      category = 0,
+      bar = false,
+      dirty = false
+
+    // Driver reports. Each problem has its own list of phases.
+    const problems = [
+      ['The back slides out', 'Rear grip'],
+      ['The car runs wide', 'Front grip'],
+      ['The wheels spin', 'Traction'],
+      ['The wheels lock up', 'Braking'],
+      ['The car bottoms out', 'Suspension'],
+      ['I hit the rev limiter too early', 'Gearing'],
+      ['Acceleration feels slow', 'Gearing'],
+    ]
+    const phases = [
+      ['While accelerating out of a turn', 'In the middle of a turn', 'When I lift off', 'When braking'],
+      ['In the middle of a turn', 'While accelerating', 'When braking'],
+      ['In a straight line', 'Leaving a turn'],
+      ['When braking'],
+      ['At the front', 'At the rear'],
+      ['In one gear', 'In top gear'],
+      ['After a shift', 'Through every gear'],
+    ]
+    let reports = [],
+      draftGear = { field: 2, unit: 'km/h', current: '', goal: '' }
+    function reportField(r) {
+      const front = data.drive === 'FWD',
+        rear = data.drive === 'RWD'
+      switch (r.problem) {
+        case 0:
+          return r.phase === 0 && !front ? 34 : r.phase === 3 ? null : 19
+        case 1:
+          return r.phase === 1 && !rear ? 32 : r.phase === 2 ? null : 18
+        case 2:
+          return null
+        case 3:
+          return 31
+        case 4:
+          return 22 + r.phase
+        default:
+          return 2
+      }
+    }
+    function reportText(r) {
+      return problems[r.problem][0] + ' • ' + phases[r.problem][r.phase]
+    }
+    function guidance(r) {
+      const k = reportField(r)
+      const tips = [
+        [
+          'Feed in throttle later and compare the same exit.',
+          'Hold a steady speed through the corner.',
+          'Lift off smoothly before turning.',
+          'Brake earlier with the steering straight. Check for rear locking before changing balance.',
+        ],
+        [
+          'Reduce entry speed and check whether you can hold your line.',
+          'Try less throttle until the steering unwinds.',
+          'Finish more of your braking before turning.',
+        ],
+        [
+          'Compare three pulls in the same gear. Check whether both tires spin before changing gearing.',
+          'Roll on power gradually. Wheelspin alone cannot identify the right differential setting.',
+        ],
+        ['Brake progressively and check for locking again in the same braking zone.'],
+        [
+          'Check whether the front reaches full compression on a smooth road.',
+          'Check whether the rear reaches full compression on a smooth road.',
+        ],
+        [
+          'Choose that gear and increase its target redline speed slightly.',
+          'Choose Final drive and increase the target redline speed.',
+        ],
+        [
+          'Compare the gap between the two gear ratios. A shorter next gear keeps RPM higher.',
+          'A higher final drive ratio increases wheel torque, but lowers speed at redline.',
+        ],
+      ]
+      return tips[r.problem][r.phase]
+    }
+    function reportControls() {
+      const i = +$('problem').value
+      $('phase').replaceChildren(...phases[i].map((s, k) => new Option(s, k)))
+    }
+    function saveReports() {
+      send({
+        cmd: 'reports',
+        items: JSON.stringify(
+          reports.map((r) => ({ problem: r.problem, phase: r.phase, text: reportText(r), note: r.note })),
+        ),
+      })
+    }
+    function showReports() {
+      $('reportList').replaceChildren()
+      $('reportCount').textContent = reports.length ? ' · ' + reports.length : ''
+      const cards = data?.checklist?.cards || data?.proposal?.cards || []
+      for (const r of reports) {
+        const k = reportField(r),
+          box = document.createElement('div')
+        box.className = 'report'
+        function add(tag, text) {
+          const el = document.createElement(tag)
+          el.textContent = text
+          box.append(el)
+          return el
+        }
+        add('strong', reportText(r))
+        if (r.note) add('p', r.note)
+        add('p', guidance(r))
+        const match = cards.find((c) => c.to && c.field === k)
+        if (k !== null) {
+          let suggestion = null
+          const old = values[k] == null ? NaN : Number(values[k])
+          const label = data.keys[k]
+          if (match)
+            add(
+              'p',
+              'The test also suggests ' +
+                label +
+                ' ' +
+                match.from +
+                ' → ' +
+                match.to +
+                '. Review the test card before changing it.',
+            )
+          else if (k === 2) add('p', 'Use the gear calculator below. Enter the speed at redline from FH6.')
+          else if (locks[k]) add('p', label + ' is locked. No adjustment proposed.')
+          else if ($('discipline').selectedIndex === 1 && k !== 31 && k !== 22 && k !== 23)
+            add('p', 'Drift practice is on. No road-grip adjustment proposed.')
+          else if (!Number.isFinite(old)) add('p', 'Enter your current ' + label + ' to see a trial value.')
+          else {
+            let next =
+              k === 18 || k === 19
+                ? Math.max(1, old - 0.5)
+                : k === 22 || k === 23
+                  ? +inc > 0
+                    ? old + 2 * Number(inc)
+                    : null
+                  : Math.max(0, old - 3)
+            if (next === null) add('p', 'Enter the height change per click under Springs, or try two clicks higher.')
+            else if (next !== old && !((k === 18 && old < 1) || (k === 19 && old < 1))) {
+              suggestion = String(+next.toFixed(4))
+              add('small', 'DRIVER REPORT ONLY · OPTIONAL TEST')
+              add(
+                'p',
+                sections[group(k)] +
+                  ' › ' +
+                  label +
+                  '   ' +
+                  old +
+                  ' → ' +
+                  suggestion +
+                  '. ' +
+                  (k === 19
+                    ? 'A softer rear bar may help the back hold its line.'
+                    : k === 18
+                      ? 'A softer front bar may help the car turn.'
+                      : k === 31
+                        ? 'Lower pressure can reduce locking. Check stopping distance.'
+                        : k >= 32
+                          ? 'Less locking can help in a turn. Watch for inside-wheel spin.'
+                          : 'Extra travel can reduce bottoming out.'),
+              )
+            }
+          }
+          const jump = add('button', suggestion ? 'Try ' + suggestion + ' in draft' : 'Open ' + sections[group(k)])
+          jump.onclick = () => {
+            if (suggestion) {
+              values[k] = suggestion
+              r.used = true
+              changed()
+            }
+            category = group(k)
+            draw()
+            $('reports').open = false
+            $('v' + k)?.scrollIntoView({ block: 'center' })
+            if (suggestion)
+              $('feedback').textContent = 'Draft updated. Apply this one change in FH6 before saving and testing.'
+          }
+          if (suggestion && r.used) {
+            jump.disabled = true
+            jump.textContent = 'Draft updated • retest first'
+          }
+        }
+        const remove = add('button', 'Remove')
+        remove.onclick = () => {
+          reports = reports.filter((t) => t !== r)
+          saveReports()
+          showReports()
+          update({
+            ...data,
+            init: false,
+            checklist: data.checklist ? { ...data.checklist, chosen: [...selected] } : null,
+          })
+        }
+        $('reportList').append(box)
+      }
+    }
+    $('problem').replaceChildren(...problems.map((s, i) => new Option(s[0], i)))
+    $('reports').ontoggle = () => {
+      if (data && $('reports').open) showReports()
+    }
+    $('problem').onchange = reportControls
+    reportControls()
+    $('addReport').onclick = () => {
+      if (!data) return
+      const problem = +$('problem').value,
+        phase = +$('phase').value,
+        note = $('reportNote').value.trim()
+      reports = reports.filter((r) => r.problem !== problem || r.phase !== phase)
+      reports.unshift({ problem, phase, note })
+      $('reportNote').value = ''
+      saveReports()
+      showReports()
+      update({ ...data, init: false, checklist: data.checklist ? { ...data.checklist, chosen: [...selected] } : null })
+    }
+
+    // Gear ratio calculator
+    function renderGear() {
+      const k = draftGear.field
+      $('gearField').value = String(k)
+      $('speedUnit').value = draftGear.unit
+      if (document.activeElement !== $('actualSpeed')) $('actualSpeed').value = draftGear.current
+      if (document.activeElement !== $('goalSpeed')) $('goalSpeed').value = draftGear.goal
+      const now = +draftGear.current,
+        goal = +draftGear.goal,
+        old = +values[k],
+        target = Math.round(((old * now) / goal) * 100) / 100
+      const out = $('gearResult'),
+        apply = $('applyGear')
+      apply.disabled = true
+      $('gearBars').replaceChildren()
+      if (!old || old <= 0) {
+        out.textContent = 'Enter ' + data.keys[k] + ' in the setup below.'
+        return
+      }
+      if (!(now > 0 && goal > 0)) {
+        out.textContent = 'Enter both speeds at the same engine RPM. Use redline for both.'
+        return
+      }
+      const speed = target > 0 ? (now * old) / target : 0
+      if (target < 0.1 || target > 20 || !Number.isFinite(target)) {
+        out.textContent = 'Check your speeds. The result is outside the calculator range.'
+        return
+      }
+      const crossed =
+        k > 2 &&
+        ((k > 3 && +values[k - 1] > 0 && target >= +values[k - 1]) ||
+          (k < 12 && +values[k + 1] > 0 && target <= +values[k + 1]))
+      out.textContent =
+        'Speed target • ' +
+        data.keys[k] +
+        '   ' +
+        old.toFixed(2) +
+        ' → ' +
+        target.toFixed(2) +
+        '  ·  ' +
+        speed.toFixed(1) +
+        ' ' +
+        draftGear.unit +
+        ' at redline'
+      if (locks[k]) out.textContent += ' • Locked'
+      else if (crossed) out.textContent += ' • Would overlap another gear. Adjust your target.'
+      else if (old === target) out.textContent += ' • No change needed'
+      else apply.disabled = false
+      const other = (data.checklist?.cards || data.proposal.cards || []).find(
+        (c) => c.field === k && c.to && +c.to !== target,
+      )
+      if (other && !apply.disabled)
+        out.textContent += ' • The grip test suggests ' + other.to + ' for traction. Choose one goal per test.'
+      apply.onclick = () => {
+        if (apply.disabled) return
+        values[k] = target.toFixed(2)
+        draftGear.current = String(+speed.toFixed(3))
+        draftGear.original = null
+        changed()
+        draw()
+        $('feedback').textContent = 'Ratio copied to your draft. Set it in FH6, then save and retest.'
+      }
+      const ref = k === 2 ? values.reduce((n, x, i) => (i >= 3 && +x > 0 ? i : n), 0) : k
+      if (!ref) return
+      const speeds = []
+      for (let i = 3; i < 13; i++)
+        if (+values[i] > 0) {
+          const before = (now * Number(values[ref])) / Number(values[i])
+          speeds.push({ i, before, after: before * (i === k || k === 2 ? old / target : 1) })
+        }
+      const max = Math.max(...speeds.map((s) => s.after))
+      for (const s of speeds) {
+        const row = document.createElement('div')
+        row.className = 'gearBar'
+        const band = document.createElement('i')
+        band.style.width = (100 * s.after) / max + '%'
+        const track = document.createElement('div')
+        track.append(band)
+        row.append('G' + (s.i - 2), track, Math.round(s.before) + ' → ' + Math.round(s.after))
+        $('gearBars').append(row)
+      }
+    }
+    $('gearField').replaceChildren(
+      ...Array.from({ length: 11 }, (_, i) => new Option(i ? 'Gear ' + i : 'Final drive', i + 2)),
+    )
+    $('gearField').onchange = () => {
+      draftGear.field = +$('gearField').value
+      draftGear.current = draftGear.goal = ''
+      draftGear.original = null
+      renderGear()
+    }
+    $('speedUnit').onchange = () => {
+      const factor = $('speedUnit').value === 'mph' ? 1 / 1.609344 : 1.609344
+      if (draftGear.original) {
+        Object.assign(draftGear, draftGear.original)
+        draftGear.original = null
+      } else {
+        draftGear.original = { current: draftGear.current, goal: draftGear.goal }
+        for (const key of ['current', 'goal'])
+          if (draftGear[key]) draftGear[key] = String(+(+draftGear[key] * factor).toFixed(3))
+      }
+      draftGear.unit = $('speedUnit').value
+      renderGear()
+    }
+    for (const id of ['actualSpeed', 'goalSpeed'])
+      $(id).oninput = () => {
+        draftGear.original = null
+        draftGear.current = $('actualSpeed').value
+        draftGear.goal = $('goalSpeed').value
+        renderGear()
+      }
+
+    // Setting sliders
+    function limits(i) {
+      if (i < 2) return bar ? [0.7, 4, 0.01] : [10, 55, 0.1]
+      if (i < 13) return [0.1, 7, 0.01]
+      if (i < 17) return [-5, 5, 0.1]
+      if (i === 17) return [1, 7, 0.1]
+      if (i < 20) return [1, 65, 0.1]
+      if (i < 22) return [0, Math.max(250, Math.ceil(+values[i] || 0)), 0.1]
+      if (i < 24) return [0, 60, 0.1]
+      if (i < 28) return [0, 20, 0.1]
+      if (i < 30) return [0, 1000, 1]
+      return [0, i === 31 ? 200 : 100, 1]
+    }
+    function options() {
+      return { locks: JSON.stringify(locks), drift: String($('discipline').selectedIndex === 1) }
+    }
+    $('discipline').onchange = changed
+    function changed() {
+      if (category === 1) renderGear()
+      showReports()
+      dirty = true
+      $('feedback').textContent = 'Draft saved locally. Save & start test to record a new baseline.'
+      send({ cmd: 'draft', values: JSON.stringify(values), inc, ...options() })
+    }
+    function row(i) {
+      if (i >= 32 && data.drive !== 'AWD' && (i === 36 || (data.drive === 'RWD' ? i < 34 : i >= 34))) return
+      const [min, max, step] = limits(i),
+        div = document.createElement('div')
+      div.className = 'control'
+      const label = document.createElement('label'),
+        slider = document.createElement('input'),
+        input = document.createElement('input')
+      const convert = i < 2 && bar
+      label.textContent = data.keys[i].replace('PSI', convert ? 'bar' : 'PSI')
+      label.htmlFor = input.id = 'v' + i
+      Object.assign(slider, { type: 'range', min, max, step })
+      slider.setAttribute('aria-label', label.textContent + ' slider')
+      Object.assign(input, { type: 'number', step: 'any', placeholder: '—' })
+      input.value =
+        values[i] == null || values[i] === '' ? '' : convert ? (+values[i] / 14.503774).toFixed(2) : values[i]
+      slider.value = input.value || min
+      slider.className = input.value ? '' : 'blank'
+      function edit() {
+        slider.className = input.value ? '' : 'blank'
+        values[i] = input.value === '' ? null : convert ? (+input.value * 14.503774).toFixed(4) : input.value
+        changed()
+      }
+      slider.oninput = () => {
+        input.value = slider.value
+        edit()
+      }
+      input.oninput = () => {
+        slider.value = input.value || min
+        edit()
+      }
+      const lock = document.createElement('button')
+      lock.className = 'lock' + (locks[i] ? ' on' : '')
+      lock.textContent = locks[i] ? 'Locked' : 'Lock'
+      lock.title = 'Exclude this setting from the next automatic tune'
+      lock.onclick = () => {
+        locks[i] = !locks[i]
+        changed()
+        draw()
+      }
+      div.append(label, slider, input, lock)
+      $('controls').append(div)
+    }
+    function draw() {
+      $('gearCalc').hidden = category !== 1
+      if (category === 1) renderGear()
+      $('category').textContent = sections[category]
+      $('controls').replaceChildren()
+      $('extra').replaceChildren()
+      Array.from($('tabs').children).forEach((el, k) => (el.className = k === category ? 'active' : ''))
+      for (let i = bounds[category]; i < bounds[category + 1]; i++) row(i)
+      markRows()
+      $('hint').textContent = hints[category]
+      if (category === 0) {
+        const button = document.createElement('button')
+        button.textContent = bar ? 'Switch to PSI' : 'Switch to bar'
+        button.onclick = () => {
+          bar = !bar
+          draw()
+        }
+        $('extra').append(button)
+      }
+      if (category === 4) {
+        $('extra').innerHTML =
+          '<label>Height per click <input type="number" step="any" min="0" placeholder="Optional" id="inc"></label>'
+        $('inc').value = inc
+        $('inc').oninput = () => {
+          inc = $('inc').value
+          changed()
+        }
+      }
+    }
+    sections.forEach((s, i) => {
+      const b = document.createElement('button')
+      b.textContent = s
+      b.onclick = () => {
+        if (data) {
+          category = i
+          draw()
+          scrollTo(0, 0)
+        }
+      }
+      $('tabs').append(b)
+    })
+
+    // Test results and recommendations
+    let selected = new Set()
+    function countChecks() {
+      $('use').disabled = !selected.size
+      $('use').textContent = selected.size
+        ? 'Save ' + selected.size + ' checked change' + (selected.size === 1 ? '' : 's') + ' & retest'
+        : 'Save checked tune'
+    }
+    function plain(c) {
+      const name = c.title.toLowerCase()
+      if (c.field >= 3 && c.field <= 12) return c.title
+      if (name.includes('wheelspin') || name.includes('slip on power'))
+        return c.field === 32 ? 'Front tires spin when you accelerate' : 'Rear tires spin when you accelerate'
+      if (name.includes('lift oversteer')) return 'The rear steps out when you lift off'
+      if (name.includes('oversteer'))
+        return name.includes('power') ? 'The rear slides as you accelerate out of turns' : 'The rear slides in corners'
+      if (name.includes('understeer'))
+        return name.includes('brake') ? 'The car runs wide while braking' : 'The car runs wide in turns'
+      if (c.field === 22 || c.field === 23)
+        return (c.field === 22 ? 'Front' : 'Rear') + ' suspension nearly bottoms out'
+      if (c.field === 31) return 'A wheel may be locking under braking'
+      return c.title
+    }
+    function group(i) {
+      return bounds.findIndex((v, k) => i >= v && i < bounds[k + 1])
+    }
+    function note(text) {
+      const line = document.createElement('p')
+      line.textContent = text
+      $('notes').append(line)
+    }
+    let lastList = '',
+      markRows = () => {}
+    function update(d) {
+      data = d
+      if (d.init) {
+        draftGear = { field: 2, unit: 'km/h', current: '', goal: '' }
+        reports = d.reports || []
+        const draft = d.draft ? JSON.parse(d.draft) : null
+        values = draft ? JSON.parse(draft.values) : d.values.slice()
+        inc = draft ? draft.inc : d.increment || ''
+        locks = draft && draft.locks ? JSON.parse(draft.locks) : (d.locks || Array(37).fill(false)).slice()
+        $('discipline').selectedIndex = (draft ? draft.drift === 'true' : d.drift) ? 1 : 0
+        dirty = !!draft
+        if (dirty) $('feedback').textContent = 'Restored your unsaved edits. The test still uses the saved setup.'
+        draw()
+      }
+      const saved = d.values.some((x) => x != null),
+        ready = d.frames >= 600 && saved
+      $('progress').value = saved ? d.frames : 0
+      $('finish').disabled = !ready || d.finished
+      $('finish').textContent = d.finished ? 'Test finished' : 'Finish test'
+      $('changes').replaceChildren()
+      $('notes').replaceChildren()
+      $('comparison').replaceChildren()
+      const review = d.checklist
+      selected = new Set(review?.chosen || [])
+      const all = review?.cards || d.proposal.cards || []
+      const cards = all
+        .filter((c) => c.to && String(c.to) !== String(c.from))
+        .sort(
+          (x, y) =>
+            Number(reports.some((r) => reportField(r) === y.field)) -
+            Number(reports.some((r) => reportField(r) === x.field)),
+        )
+      const show = !!review || ready
+      const actionable = show && cards.length > 0
+      $('verdict').textContent = actionable
+        ? cards.length === 1
+          ? 'One change to test'
+          : cards.length + ' changes to test'
+        : show
+          ? 'Keep your current settings'
+          : 'Road test'
+      $('state').textContent =
+        review && !d.finished
+          ? 'LAST TEST'
+          : d.finished
+            ? 'TEST FINISHED'
+            : ready
+              ? 'TESTING'
+              : saved
+                ? 'COLLECTING'
+                : 'ENTER SETTINGS'
+      $('samples').textContent =
+        review && !d.finished
+          ? 'Last finished test • ' + d.frames + ' samples in new run'
+          : saved
+            ? d.frames + ' samples' + (ready ? '' : ' / 600 needed')
+            : 'Enter your settings on the left.'
+      $('grip').textContent = review ? '' : d.grip || ''
+      $('progress').hidden = !!review || ready
+      $('use').hidden = !actionable || !review
+      const list = JSON.stringify(cards.map((c) => [c.field, c.to]))
+      if (d.init || list !== lastList) {
+        lastList = list
+        if (d.init && review && cards.length && !dirty) category = group(cards[0].field)
+        draw()
+      }
+      function marks() {
+        Array.from($('tabs').children).forEach((el, k) =>
+          el.classList.toggle(
+            'alert',
+            cards.some((c) => group(c.field) === k),
+          ),
+        )
+        for (const c of cards) {
+          const el = $('v' + c.field)
+          if (!el) continue
+          const row = el.parentElement
+          row.classList.add('suggest')
+          if (!row.querySelector('.next')) {
+            const next = document.createElement('span')
+            next.className = 'next'
+            next.textContent = 'Try ' + c.to
+            row.querySelector('label').append(next)
+          }
+        }
+      }
+      markRows = marks
+      marks()
+      if (d.init || d.finished) showReports()
+      for (const text of d.comparison || []) {
+        const node = document.createElement('div')
+        node.textContent = text
+        $('comparison').append(node)
+      }
+      $('caption').textContent = actionable
+        ? review
+          ? 'Try one change in FH6. Tick it when done.'
+          : 'Finish the test to save changes.'
+        : show
+          ? 'Still sliding? Report when it happens, then repeat that corner twice. For straight-line wheelspin, enter your ratios and repeat two pulls in the same gear.'
+          : 'Drive above 35 km/h. Include braking, corners and acceleration.'
+      if (show) {
+        const tire = all.some((c) => c.field <= 1)
+        if (tire) note('Tire slip or heat was high. This does not tell us whether to raise or lower the pressure.')
+        for (const c of all.filter((c) => !c.to && c.field > 1))
+          note(
+            c.setting +
+              ' • ' +
+              (c.from === '—'
+                ? 'Enter your current value before testing.'
+                : c.field === 22 || c.field === 23
+                  ? 'Enter the ride height change per click, then retest.'
+                  : 'Check the adjustment limit.'),
+          )
+        if (!actionable) {
+          const p = document.createElement('p')
+          p.textContent = tire
+            ? 'Leave pressure unchanged. Let the tires cool and repeat three straight accelerations with steady steering.'
+            : 'Repeat three similar corners and exits on dry pavement. Change one thing at a time.'
+          $('changes').append(p)
+        }
+        cards.forEach((c, j) => {
+          const card = document.createElement('div')
+          card.className = 'fix'
+          const add = (tag, text) => {
+            let el = document.createElement(tag)
+            el.textContent = text
+            card.append(el)
+            return el
+          }
+          const gear = c.field >= 3 && c.field <= 12
+          const setting = c.field === 34 ? 'Rear acceleration' : c.field === 32 ? 'Front acceleration' : c.setting
+          add('small', gear ? 'TRACTION TEST • LIMITED EVIDENCE' : j === 0 ? 'TEST FIRST' : 'ALTERNATIVE TEST')
+          if (reports.some((r) => reportField(r) === c.field)) add('small', 'Matches a setting in your report')
+          add('h3', sections[group(c.field)] + '  ›  ' + setting)
+          const nums = add('div', '')
+          nums.className = 'numbers'
+          nums.innerHTML = '<span><small>CURRENT</small></span><span>→</span><span><small>TRY</small></span>'
+          nums.firstChild.append(c.from)
+          nums.lastChild.append(c.to)
+          add('p', plain(c) + '. ' + (gear ? c.why : c.reason))
+          if (gear)
+            add('p', 'Repeat three straight pulls. Keep this only if wheelspin drops without slower acceleration.')
+          note(
+            setting + ' • ' + c.why + ' ' + (gear ? c.reason : 'This is a trial adjustment, not a measured optimum.'),
+          )
+          if (c.to) {
+            const l = add('label', ''),
+              box = document.createElement('input')
+            box.type = 'checkbox'
+            box.checked = selected.has(c.field)
+            box.disabled = !review
+            card.classList.toggle('done', box.checked)
+            l.append(box, document.createTextNode(review ? 'Changed in FH6' : 'Finish test to confirm'))
+            box.onchange = () => {
+              if (box.checked) selected.add(c.field)
+              else selected.delete(c.field)
+              card.classList.toggle('done', box.checked)
+              countChecks()
+              send({ cmd: 'check', ids: JSON.stringify([...selected]) })
+            }
+          }
+          $('changes').append(card)
+        })
+        if (!review || d.finished) for (const text of d.proposal.notes) note(text)
+      }
+      $('details').hidden = !$('notes').childElementCount
+      countChecks()
+      if (ready && !d.finished && !dirty)
+        $('feedback').textContent = 'Finish test when you have repeated the same corners and exits.'
+    }
+
+    // Buttons and messages from the app
+    $('save').onclick = () => {
+      if (data) send({ cmd: 'save', values: JSON.stringify(values), inc, ...options() })
+    }
+    $('discard').onclick = () => {
+      if (!dirty || confirm('Discard edits and load the saved setup?')) {
+        send({ cmd: 'discard' })
+        $('feedback').textContent = 'Saved setup restored.'
+      }
+    }
+    $('garage').onclick = () => send('garage')
+    $('finish').onclick = () => {
+      send('finish')
+      $('feedback').textContent = 'Check the changes you make in FH6, then save the checked tune.'
+    }
+    $('use').onclick = () => {
+      if (!selected.size) return
+      if (dirty && !confirm('Save only checked changes from the tested tune and discard unsaved editor changes?'))
+        return
+      send({ cmd: 'apply', ids: JSON.stringify([...selected]) })
+    }
+    host.addEventListener('message', (e) => {
+      if (typeof e.data === 'string') $('feedback').textContent = e.data
+      else update(e.data)
+    })
+    send('ready')
+  </script>
+</html>

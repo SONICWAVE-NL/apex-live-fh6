@@ -20,7 +20,7 @@ jobs:
         run: call build.cmd test
       - name: Check embedded calculator messages in Edge
         shell: pwsh
-        run: .\bridge-check.ps1
+        run: .\tests\bridge-check.ps1
       - name: Compile desktop application
         shell: cmd
         run: call build.cmd
@@ -28,7 +28,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path package | Out-Null
-          Copy-Item ApexLive.exe,FH6-Tuner.html,README.md,Cars-LICENSE.txt,Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.WinForms.dll,WebView2Loader.dll package
+          Copy-Item ApexLive.exe,web/FH6-Tuner.html,README.md,data/Cars-LICENSE.txt,Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.WinForms.dll,WebView2Loader.dll package
           Copy-Item packages/Microsoft.Web.WebView2/LICENSE.txt package/WebView2-LICENSE.txt
           Copy-Item packages/Microsoft.Web.WebView2/NOTICE.txt package/WebView2-NOTICE.txt
           Get-FileHash package/ApexLive.exe -Algorithm SHA256
@@ -44,8 +44,6 @@ jobs:
           path: preview*.png
           if-no-files-found: error
           retention-days: 14
-
-
 
   release:
     name: Publish Windows release

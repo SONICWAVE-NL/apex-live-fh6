@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    Apex / FH6 Tuner
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 1120px;
+      padding: 4vw 22px;
+      background: #101217;
+      color: #f5f6fa;
+      font: 15px system-ui;
+    }
+    header,
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    b,
+    small {
+      color: #c3fd53;
+      letter-spacing: 2px;
+      font-size: 12px;
+    }
+    h1 {
+      font: italic 950 clamp(32px, 5vw, 62px) / 1 system-ui;
+      margin: 28px 0 12px;
+      letter-spacing: -2px;
+    }
+    p,
+    label,
+    summary {
+      color: #b4bdcb;
+      line-height: 1.55;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 20px;
+      margin-top: 28px;
+    }
+    section {
+      background: #1b1f27;
+      border: 1px solid #303642;
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 16px;
+      min-width: 0;
+    }
+    aside,
+    article,
+    .row > * {
+      min-width: 0;
+    }
+    label {
+      display: block;
+      flex: 1;
+      margin: 12px 0;
+      font-size: 13px;
+    }
+    input,
+    select,
+    button {
+      display: block;
+      width: 100%;
+      margin-top: 5px;
+      border: 1px solid #394150;
+      border-radius: 8px;
+      background: #10141a;
+      color: white;
+      font: inherit;
+      font-size: 15px;
+      padding: 11px;
+    }
+    button,
+    summary,
+    select {
+      cursor: pointer;
+    }
+    button {
+      font-weight: 700;
+      width: auto;
+    }
+    button:hover {
+      border-color: #c3fd53;
+    }
+    #save {
+      background: #c3fd53;
+      color: #101217;
+      width: 100%;
+    }
+    h2 {
+      overflow-wrap: anywhere;
+      margin: 6px 0;
+      font-size: 24px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+    td,
+    th {
+      padding: 10px 0;
+      text-align: right;
+      width: 26%;
+      border-bottom: 1px solid #303642;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+      width: 48%;
+      color: #bcc4d3;
+    }
+    th {
+      color: #c3fd53;
+      font-size: 13px;
+    }
+    td {
+      font-weight: 600;
+    }
+    #bar {
+      height: 6px;
+      background: #9286ff;
+      border-radius: 8px;
+      margin: 12px 0;
+    }
+    #fill {
+      height: 100%;
+      background: #c3fd53;
+      border-radius: 8px;
+    }
+    #tip {
+      border-left: 3px solid #9286ff;
+      padding-left: 14px;
+      color: white;
+    }
+    p {
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+    #status {
+      color: #c3fd53;
+    }
+    summary {
+      margin-top: 14px;
+    }
+    a {
+      color: #c3fd53;
+    }
+    @media (max-width: 740px) {
+      main {
+        display: block;
+      }
+      section {
+        padding: 16px;
+      }
+    }
+    @media print {
+      body,
+      section {
+        background: white;
+      }
+      * {
+        color: black !important;
+      }
+      aside,
+      button,
+      details {
+        display: none;
+      }
+      main {
+        display: block;
+      }
+    }
+  </style>
+  <header><b>/// APEX &nbsp; / &nbsp; FH6</b><button onclick="print()">Print / PDF</button></header>
+  <h1>Build your tune.</h1>
+  <p>
+    Forza Horizon 6 &nbsp; · &nbsp; Offline setup calculator &nbsp; · &nbsp; Enter the results manually in Custom
+    Tuning.
+  </p>
+  <main>
+    <aside>
+      <section>
+        <small>01 &nbsp; CAR & EVENT</small>
+        <form id="car">
+          <label>Car name (for your garage)<input id="model" maxlength="65" placeholder="My build" /></label>
+          <div class="row">
+            <label
+              >Event<select id="mode">
+                <option>Road</option>
+                <option>Rally</option>
+                <option>Drift</option>
+                <option>Drag</option>
+                <option>High speed</option>
+              </select></label
+            ><label
+              >Drive<select id="drive">
+                <option>AWD</option>
+                <option>RWD</option>
+                <option>FWD</option>
+              </select></label
+            >
+          </div>
+          <label
+            >Units<select id="units">
+              <option>kg · bar · kgf/mm</option>
+              <option>lb · psi · lb/in</option>
+              <option>kg · bar · N/mm</option>
+            </select></label
+          >
+          <div class="row">
+            <label
+              >Weight (<span id="unit">kg</span>)<input
+                id="mass"
+                type="number"
+                min="100"
+                max="30000"
+                step="any"
+                required
+                value="1400" /></label
+            ><label
+              >Front weight %<input id="front" type="number" min="15" max="85" step="any" required value="54"
+            /></label>
+          </div>
+          <div id="bar"><div id="fill"></div></div>
+          <div class="row"><span id="f"></span><span id="r"></span></div>
+          <p>Replace the sample numbers with your upgraded car’s stats.</p>
+          <details>
+            <summary>Calculate final drive</summary>
+            <p>
+              Use the top gear’s speed at redline. Keep the individual ratios unchanged. Use the same speed units for
+              both fields.
+            </p>
+            <label>Current final drive<input type="number" id="ratio" min="0.1" max="20" step="any" /></label>
+            <label>Current redline speed<input type="number" id="speed" min="1" step="any" /></label>
+            <label>Target redline speed<input type="number" id="target" min="1" step="any" /></label>
+          </details>
+          <button id="save">Save setup</button>
+        </form>
+        <p id="status" role="status"></p>
+      </section>
+      <section>
+        <small>GARAGE</small
+        ><select aria-label="Saved setups" id="garage"></select>
+        <div class="row"><button id="load">Load</button><button id="remove">Delete</button></div>
+        <p>Saved in this browser on this device.</p>
+      </section>
+    </aside>
+    <article>
+      <section>
+        <small id="eventName"></small>
+        <h2 id="title"></h2>
+        <div id="results"></div>
+        <p id="gear"></p>
+        <p>
+          Height and aero percentages measure slider travel from minimum to maximum. Skip locked settings and use the
+          closest available values.
+        </p>
+      </section>
+      <section>
+        <small>02 &nbsp; TEST RUN</small>
+        <label
+          >What happens on your route?<select id="issue">
+            <option>Choose a symptom</option>
+            <option>Runs wide mid-corner</option>
+            <option>Rear slides mid-corner</option>
+            <option>Rear spins on exit</option>
+            <option>Bottoms out</option>
+            <option>Hits limiter on the straight</option>
+          </select></label
+        >
+        <p id="tip"></p>
+        <details>
+          <summary>How the estimates work</summary>
+          <p>
+            These are experimental starting points. Event presets set pressure, geometry and damping. Front weight
+            shifts roll stiffness and damping. Springs use half the axle mass and an assumed ride frequency with a 1:1
+            motion ratio. Tire compound, suspension geometry and power can change the best setup. The gear calculation
+            predicts speed at redline only.
+          </p>
+          <p>
+            General tuning references include
+            <a href="https://games.gg/forza-horizon-6/guides/forza-horizon-6-tuning-guide/">Games.gg</a> and
+            <a
+              href="https://www.keengamer.com/articles/guides/forza-horizon-6-tuning-guide-best-settings-for-all-car-builds/"
+              >KeenGamer</a
+            >.
+          </p>
+        </details>
+      </section>
+    </article>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      fields = Array.from($('car').querySelectorAll('input,select')),
+      val = (id) => $(id).value
+    let imperial = false
+    function render() {
+      let imp = $('units').selectedIndex === 1
+      if (imp !== imperial && val('mass')) $('mass').value = (val('mass') * (imp ? 2.20462 : 1 / 2.20462)).toFixed(1)
+      imperial = imp
+      $('unit').textContent = imp ? 'lb' : 'kg'
+      let m = $('mode').selectedIndex,
+        d = val('drive'),
+        w = +val('front'),
+        kg = val('mass') / (imp ? 2.20462 : 1)
+      $('title').textContent = val('model').trim() || 'My build'
+      $('eventName').textContent =
+        val('mode').toUpperCase() +
+        '  /  ' +
+        d +
+        '  ·  ' +
+        val('mass') +
+        ' ' +
+        $('unit').textContent +
+        '  ·  ' +
+        w +
+        '% FRONT'
+      $('fill').style.width = Math.min(100, w) + '%'
+      $('f').textContent = w + '% front'
+      $('r').textContent = +(100 - w).toFixed(2) + '% rear'
+      $('gear').textContent = ''
+      $('tip').textContent = ''
+      if (!$('car').checkValidity()) {
+        $('results').textContent = 'Check the highlighted input ranges.'
+        return
+      }
+      let [pf, pr, cf, cr, caster, a, b, h, hz, reb, af, ar] = [
+        [28, 28, -1.7, -1.2, 6, 24, 28, 20, 2, 10, 75, 60],
+        [24, 24, -1, -0.7, 5.5, 13, 16, 75, 1.55, 7, 60, 55],
+        [29, 34, -3, -0.6, 7, 28, 21, 30, 1.85, 9, 40, 15],
+        [d === 'RWD' ? 38 : 18, d === 'FWD' ? 38 : 18, -0.2, 0, 5, 10, 10, 25, 1.6, 7, 0, 0],
+        [30, 30, -1.2, -0.8, 6.5, 27, 25, 15, 2.1, 11, 15, 20],
+      ][m]
+      let delta = (w - 50) * 0.25,
+        A = a + delta,
+        B = b - delta,
+        F = reb + delta * 0.3,
+        R = reb - delta * 0.3
+      let spring = (x) =>
+        ((((kg * x) / 200) * (2 * Math.PI * hz) ** 2) / 1000) *
+        (imp ? 5.71015 : $('units').selectedIndex === 2 ? 1 : 1 / 9.80665)
+      let rear = [60, 70, 95, 95, 55][m],
+        front = [25, 40, 15, 85, 25][m],
+        fmt = (n) => (typeof n === 'number' ? n.toFixed(1) : n)
+      let rows = [
+        [
+          'Tires ' + (imp ? '(psi)' : '(bar)'),
+          imp ? pf : (pf / 14.5038).toFixed(2),
+          imp ? pr : (pr / 14.5038).toFixed(2),
+        ],
+        ['Camber °', cf, cr],
+        ['Toe °', 0, 0],
+        ['Caster °', caster, '—'],
+        ['Anti-roll bars', A, B],
+        ['Springs (' + val('units').split(' · ')[2] + ')', spring(w), spring(100 - w)],
+        ['Ride height', h + '%', h + '%'],
+        ['Rebound', F, R],
+        ['Bump', F * 0.6, R * 0.6],
+        ['Downforce', af + '%', ar + '%'],
+        ['Diff accel', d === 'RWD' ? '—' : front + '%', d === 'FWD' ? '—' : rear + '%'],
+        ['Diff decel', d === 'RWD' ? '—' : '10%', d === 'FWD' ? '—' : (m === 2 ? 65 : 20) + '%'],
+      ]
+      $('results').innerHTML =
+        '<table><tr><th>Setting</th><th>Front</th><th>Rear</th></tr>' +
+        rows.map((row) => '<tr>' + row.map((x) => '<td>' + fmt(x) + '</td>').join('') + '</tr>').join('') +
+        '</table><p>Brake balance 50% · Pressure 100%' +
+        (d === 'AWD' ? ' · Center diff ' + [68, 60, 85, 70, 65][m] + '% rear' : '') +
+        '</p>'
+      let g = (val('ratio') * val('speed')) / val('target')
+      $('gear').textContent =
+        g > 0 && isFinite(g)
+          ? 'Final drive ≈ ' + g.toFixed(2)
+          : 'Fill in all three gearing fields for a final drive estimate.'
+      $('tip').textContent = [
+        m === 2 && d === 'FWD'
+          ? 'FWD has no powered rear axle. For power drifting, choose a rear-driven build.'
+          : 'Run the same route twice. Change one setting and compare your next run.',
+        'Soften the front anti-roll bar to ' + fmt(A - 2) + '.',
+        'Soften the rear anti-roll bar to ' + fmt(B - 2) + '.',
+        d === 'FWD'
+          ? 'For rear slide, soften the rear anti-roll bar by 2.'
+          : 'Reduce rear differential acceleration to ' + (rear - 5) + '%.',
+        'Raise both ride heights by two clicks and retest.',
+        'Lower the final drive number by 3% and retest.',
+      ][$('issue').selectedIndex]
+    }
+    let db = [],
+      key = 'apex.fh6.v1'
+    try {
+      db = JSON.parse(localStorage.getItem(key) || '[]')
+    } catch {}
+    function list() {
+      $('garage').replaceChildren(
+        ...db.map((s, i) => new Option((s.model || 'My build') + ' / ' + s.mode + ' / ' + s.drive, i)),
+      )
+      $('load').disabled = $('remove').disabled = !db.length
+    }
+    function persist(next) {
+      try {
+        localStorage.setItem(key, JSON.stringify(next))
+        db = next
+        list()
+        $('status').textContent = 'Garage updated.'
+      } catch {
+        $('status').textContent = 'Storage unavailable. Use Print / PDF.'
+      }
+    }
+    $('car').onsubmit = (e) => {
+      e.preventDefault()
+      persist([Object.fromEntries(fields.map((x) => [x.id, x.value])), ...db])
+    }
+    $('load').onclick = () => {
+      let s = db[+$('garage').value]
+      fields.forEach((x) => (x.value = s[x.id]))
+      imperial = $('units').selectedIndex === 1
+      $('issue').selectedIndex = 0
+      render()
+    }
+    $('remove').onclick = () => {
+      if (confirm('Delete this saved setup?')) persist(db.filter((_, i) => i !== +$('garage').value))
+    }
+    $('car').oninput = () => {
+      $('status').textContent = ''
+      render()
+    }
+    $('issue').onchange = render
+    list()
+    render()
+    if (window.chrome && window.chrome.webview) {
+      const host = window.chrome.webview
+      document.getElementById('ratio').closest('details').hidden = true
+      document.getElementById('gear').hidden = true
+      $('garage').closest('section').hidden = true
+      $('save').textContent = 'Save build version'
+      $('model').readOnly = true
+      $('drive').disabled = true
+      $('mass').value = $('front').value = ''
+      $('mass').placeholder = 'Required'
+      $('front').placeholder = 'Required'
+      $('bar').nextElementSibling.nextElementSibling.textContent =
+        'Enter the upgraded weight and front percentage from FH6. Valid changes autosave to this car.'
+      const sync = (version) => {
+        if (!$('car').checkValidity()) return
+        const values = Object.fromEntries(fields.map((x) => [x.id, x.value]))
+        const summary = [$('eventName').textContent, $('results').innerText].join('\r\n')
+        host.postMessage(
+          JSON.stringify({ save: version ? 'version' : 'draft', inputs: JSON.stringify(values), summary }),
+        )
+      }
+      host.addEventListener('message', (e) => {
+        if (typeof e.data === 'string') {
+          $('status').textContent = e.data
+          return
+        }
+        const car = e.data
+        const draft = JSON.parse(car.draft)
+        fields.forEach((x) => {
+          if (typeof draft[x.id] === 'string') x.value = draft[x.id]
+        })
+        $('model').value = car.model
+        $('drive').value = car.drive
+        imperial = $('units').selectedIndex === 1
+        document.querySelector('h1').textContent = car.model
+        document.querySelector('h1 + p').textContent =
+          car.identity + '   ·   Garage linked. Reset run to test the saved proposal.'
+        render()
+      })
+      $('car').oninput = () => {
+        render()
+        sync(false)
+      }
+      $('car').onsubmit = (e) => {
+        e.preventDefault()
+        sync(true)
+      }
+      host.postMessage('ready')
+    }
+  </script>
+</html>

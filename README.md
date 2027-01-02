@@ -27,9 +27,9 @@ Open a successful run to find **ApexLive-Windows** and **Simulated-telemetry-pre
 
 ## Getting started
 
-Open **FH6-Tuner.html** in a browser to use the calculator without compiling anything.
+Open **FH6-Tuner.html** (in the [web](web) folder of the source) in a browser to use the calculator without compiling anything.
 
-For the desktop source, use 64-bit Windows with .NET Framework 4.8, NuGet CLI, Microsoft Edge WebView2 Runtime and Windows Forms. Review the build status above. From the project directory, run `build.cmd test` to exercise synthetic UDP packets and storage in a temporary test directory. Running `build.cmd` compiles the Windows application. Keep FH6-Tuner.html next to ApexLive.exe. Run only one listener on UDP 5300.
+For the desktop source, use 64-bit Windows with .NET Framework 4.8, NuGet CLI, Microsoft Edge WebView2 Runtime and Windows Forms. Review the build status above. From the project directory, run `build.cmd test` to exercise synthetic UDP packets and storage in a temporary test directory. Running `build.cmd` compiles the Windows application. Run only one listener on UDP 5300.
 
 1. In FH6, open Settings and find Data Out under HUD and Gameplay.
 2. Enable Data Out, set the address to 127.0.0.1 and port to 5300. Choose Car Dash if offered.
@@ -43,8 +43,17 @@ Garage files live under `%LOCALAPPDATA%\ApexLive\Garage`. Use **Open files** for
 
 ## Implementation
 
-- [ApexLive.cs](ApexLive.cs) contains the WinForms interface, UDP reader, analyzer, garage and synthetic tests.
-- [FH6-Tuner.html](FH6-Tuner.html) contains the standalone calculator.
+| Folder | Contents |
+| --- | --- |
+| [src](src) | The Windows app. [Apex.cs](src/Apex.cs) holds the current session and [Program.cs](src/Program.cs) starts it. |
+| [src/Telemetry](src/Telemetry) | Receives Car Dash packets, detects grip problems and records the route. Packet offsets are in [Packet.cs](src/Telemetry/Packet.cs). |
+| [src/Tuning](src/Tuning) | Saved settings, recommendations, checklists and driver reports. |
+| [src/Garage](src/Garage) | Files saved for each car, the event log and the Garage window. |
+| [src/Dashboard](src/Dashboard) | The main window, with one file per page. |
+| [web](web) | The Tune page and the standalone calculator, both embedded in the app. |
+| [data](data) | Car names and their license. |
+| [tests](tests) | The self test run by `build.cmd test` and the browser check of the web pages. |
+
 - [Packet layout reference](https://github.com/Tautellini/ForzaTuningAdvisor/blob/main/Docs/forza-data-format.md) documents the community-observed FH6 format.
 
 Apex Live is an independent project with no affiliation to Microsoft, Xbox, Playground Games or Forza.
@@ -68,8 +77,7 @@ Green indicates normal readings under the example thresholds. Amber means watch 
 
 Car Dash supplies one temperature per tire. It omits tire pressure, wear, alignment settings and the installed tune. Pressure targets are user entries shared across each axle. The setup editor stores local targets separately from the freeform Tune sheets. It does not write to FH6.
 
-[Telemetry.cs](Telemetry.cs) implements the display and settings editor. The test command renders four simulated previews named preview0.png through preview3.png. The desktop telemetry build also triggered Sophos Generic ML PUA locally, so only synthetic rendering and packet tests have been verified.
-
+The test command renders simulated previews of each page as preview*.png files. The desktop telemetry build also triggered Sophos Generic ML PUA locally, so only synthetic rendering and packet tests have been verified.
 
 ## One window and a linked garage
 
@@ -77,11 +85,11 @@ The bottom bar displays the local UDP connection, sample count, Reset run and Ga
 
 Reset run after applying the desired changes manually in FH6. Each test keeps a copy of the calculator proposal at its start, separately from the saved numeric targets. This does not establish that the settings were applied in the game. Tune and Driving events show suggestions and threshold crossings. Test reports and sampled CSV files stay in the local garage. Selecting Garage and then Open files opens the current vehicle folder.
 
-Car names use [Martin Refseth’s FH6 ordinal catalog](https://gist.github.com/HDR/0659d1717bc61504bf83750628963f4f) under the [MIT license](Cars-LICENSE.txt). Unlisted models retain a numeric ID. Vehicles with the same model ID, PI and drivetrain share a garage entry.
+Car names use [Martin Refseth’s FH6 ordinal catalog](https://gist.github.com/HDR/0659d1717bc61504bf83750628963f4f) under the [MIT license](data/Cars-LICENSE.txt). Unlisted models retain a numeric ID. Vehicles with the same model ID, PI and drivetrain share a garage entry.
 
 ## Setup editor and automatic tune
 
-Open 5 Tune or press S after entering Free Roam. Select each category and enter the current values from FH6, leaving unavailable parts blank. The sliders are approximate guides. Enter exact numbers in the value boxes. Pressure can be entered in PSI or bar. Ride height per click is optional. All other dimensions should match the units used in the game.
+Open **Tune** or press S after entering Free Roam. Select each category and enter the current values from FH6, leaving unavailable parts blank. The sliders are approximate guides. Enter exact numbers in the value boxes. Pressure can be entered in PSI or bar. Ride height per click is optional. All other dimensions should match the units used in the game.
 
 Save & start test creates a version of the entered settings and resets the counters. Drive on pavement above 35 km/h. Include braking, turns and high-power exits. At 600 moving samples the editor starts proposing a separate road-grip setup. Finish test locks the result until the next reset. Garage stores an AutoTune file containing the proposed values, evidence and original settings. Make the changes in FH6, tick Changed in FH6 on the corresponding recommendations, then save the checked changes. Unchecked values stay as tested. Drive the same route with the same assists and weather to compare recorded percentages. No settings are sent to the game.
 
@@ -93,7 +101,7 @@ Numeric proposals are ordered by control type, starting with braking and suspens
 
 The grip detector uses packet timestamps, axle slip, steering, yaw, throttle and braking. It groups sustained events, discounts abrupt inputs and filters likely kerb, water, handbrake and unloaded-suspension events. Corner phase labels are estimates. Drift practice suppresses road-grip balance corrections. Choose the mode before saving the baseline. This tool cannot determine driver intent or guarantee a faster setup.
 
-## 7 Track
+## Track
 
 The 2D map records the car's X/Z path and plots elevation underneath. Click the path, a marker or the elevation trace to inspect speed, gear, throttle, brakes, tire slip, suspension travel and temperature. Use the wheel to zoom, drag to pan, and select Fit to recenter. Prev alert and Next alert move through incidents in driving order, even on overlapping laps.
 
@@ -101,9 +109,9 @@ Amber means understeer, red means oversteer, cyan means slide or wheelspin and p
 
 A .track file is saved next to each new test in the local Garage. Choose Open track to review it or Current run to resume viewing live data. Recording continues during review until the current run is finished. Reset run saves the current drive and starts a fresh track. Older tests lack the required position samples.
 
-## 6 Log
+## Driving events
 
-Latest first shows recent alerts. Active issues shows patterns still above the thresholds for this run. Driving events shows individual moments. Click an event to inspect its location in Track. A pattern is calculated across many samples and has no single location. Easing means the pattern dropped below the threshold. It does not confirm that the tune improved. Earlier Log files are translated for viewing in Garage without changing the original files.
+Open More → Driving events. Latest first shows recent alerts. Active issues shows patterns still above the thresholds for this run. Driving events shows individual moments. Click an event to inspect its location in Track. A pattern is calculated across many samples and has no single location. Easing means the pattern dropped below the threshold. It does not confirm that the tune improved. Earlier Log files are translated for viewing in Garage without changing the original files.
 
 ## Driver reports and gearing
 

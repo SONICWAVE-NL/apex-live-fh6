@@ -1,16 +1,16 @@
+# Build output
 *.exe
 *.pdb
+*.dll
 *.zip
+packages/
+bridge-check.html
+
+# Test output and local garage data
 test-*/
-Garage/
+/Garage/
 *.png
 *.jpg
 *.jpeg
 *.txt
-
-packages/
-*.dll
-
-bridge-check.html
-
 *.track
