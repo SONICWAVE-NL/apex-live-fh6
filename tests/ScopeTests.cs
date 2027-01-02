@@ -1,7 +1,5 @@
 using System;
-using System.Drawing;
 using System.IO;
-using System.Windows.Forms;
 
 partial class Apex
 {
@@ -48,55 +46,11 @@ partial class Apex
             || !File.ReadAllText(runFile).Contains("Front suspension nearly bottomed out")
         )
             throw new Exception("Run persistence failed");
-        using (var view = new Dashboard(this))
-            view.Preview();
         Reset();
         if (events.Count != 0 || activePatterns.Count != 0)
             throw new Exception("Reset failed");
         ReadPacket(new byte[324]);
         if (!paused)
             throw new Exception("Pause failed");
-        live = null;
-        using (var view = new Dashboard(this))
-        using (var img = new Bitmap(1100, 780))
-        {
-            view.DrawToBitmap(img, new Rectangle(0, 0, 1100, 780));
-            img.Save("preview-waiting.png");
-        }
-    }
-
-    partial class Dashboard
-    {
-        public void Preview()
-        {
-            simulated = true;
-            FormBorderStyle = FormBorderStyle.None;
-            ClientSize = new Size(1100, 780);
-            using (Bitmap img = new Bitmap(1100, 780))
-            {
-                for (page = Page.Car; page < 6; page++)
-                {
-                    using (Graphics gr = Graphics.FromImage(img))
-                        OnPaint(new PaintEventArgs(gr, new Rectangle(0, 0, 1100, 780)));
-                    img.Save("preview" + page + ".png");
-                }
-            }
-        }
-
-        public void PreviewTrack()
-        {
-            page = Page.Track;
-            simulated = true;
-            FormBorderStyle = FormBorderStyle.None;
-            ClientSize = new Size(1100, 780);
-            shown = app.route;
-            focus = shown.markers[1];
-            using (var image = new Bitmap(1100, 780))
-            {
-                using (var graphics = Graphics.FromImage(image))
-                    OnPaint(new PaintEventArgs(graphics, new Rectangle(0, 0, 1100, 780)));
-                image.Save("preview-track.png");
-            }
-        }
     }
 }

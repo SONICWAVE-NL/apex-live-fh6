@@ -18,7 +18,7 @@ jobs:
       - name: Test synthetic telemetry and garage storage
         shell: cmd
         run: call build.cmd test
-      - name: Check embedded calculator messages in Edge
+      - name: Check the menu and calculator in Edge
         shell: pwsh
         run: .\tests\bridge-check.ps1
       - name: Compile desktop application

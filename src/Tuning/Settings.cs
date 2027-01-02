@@ -5,7 +5,7 @@ using System.Linq;
 
 partial class Apex
 {
-    // Positions in settingNames. Tune.html, FH6 settings files and lock masks use the same order.
+    // Positions in settingNames. Menu.html, FH6 settings files and lock masks use the same order.
     static class Setting
     {
         public const int FinalDrive = 2,

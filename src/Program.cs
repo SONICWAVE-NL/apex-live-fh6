@@ -15,8 +15,8 @@ partial class Apex
         );
         var apex = new Apex(garage);
         apex.StartListening();
-        apex.dashboard = new Dashboard(apex);
-        Application.Run(apex.dashboard);
+        apex.menu = new Menu(apex);
+        Application.Run(apex.menu);
         apex.Shutdown();
     }
 }

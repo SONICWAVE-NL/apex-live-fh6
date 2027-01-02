@@ -9,7 +9,7 @@ using System.Web.Script.Serialization;
 //   Telemetry  reads Car Dash packets and detects grip, suspension and braking problems
 //   Tuning     turns those findings into settings to try
 //   Garage     stores runs, settings and logs for each car
-//   Dashboard  draws the window
+//   Menu       the window: Menu.html and the messages it exchanges with this class
 partial class Apex
 {
     static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;

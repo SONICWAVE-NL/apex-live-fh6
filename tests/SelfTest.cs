@@ -24,6 +24,7 @@ partial class Apex
         apex.TestTrack();
         apex.TestLogbook();
         apex.TestReports();
+        TestMenu();
         Console.WriteLine("Passed");
     }
 
