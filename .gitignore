@@ -6,6 +6,7 @@
 packages/
 Version.cs
 bridge-check.html
+menu-session.js
 
 # Test output and local garage data
 test-*/

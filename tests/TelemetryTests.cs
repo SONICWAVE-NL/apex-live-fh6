@@ -106,8 +106,6 @@ partial class Apex
             || !test.pts.Any(m => m.issue.Contains("oversteer"))
         )
             throw new Exception("Track replay failed");
-        using (var view = new Dashboard(this))
-            view.PreviewTrack();
         double length = route.pts.Last().dist;
         WriteFloat(p, Packet.PositionX, 8500);
         ReadPacket(p);

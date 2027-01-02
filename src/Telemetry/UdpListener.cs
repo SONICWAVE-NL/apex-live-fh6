@@ -19,15 +19,12 @@ partial class Apex
             status = "Port 5300 unavailable. Close other listeners and restart.";
             return;
         }
-        pollTimer.Interval = 50;
+        pollTimer.Interval = 30;
         pollTimer.Tick += delegate
         {
             PollUdp();
-            if (dashboard != null && !dashboard.IsDisposed)
-            {
-                dashboard.RefreshEditor();
-                dashboard.Invalidate();
-            }
+            if (menu != null && !menu.IsDisposed)
+                menu.Link.Update();
         };
         pollTimer.Start();
     }

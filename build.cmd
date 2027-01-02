@@ -20,8 +20,8 @@ if defined GITHUB_RUN_NUMBER set "VERSION=1.0.%GITHUB_RUN_NUMBER%.0"
 >Version.cs echo [assembly: System.Reflection.AssemblyVersion("%VERSION%")]
 
 set "REFERENCES=/r:System.Web.Extensions.dll /r:Microsoft.Web.WebView2.Core.dll /r:Microsoft.Web.WebView2.WinForms.dll"
-set "RESOURCES=/resource:web\Tune.html,Tune.html /resource:web\FH6-Tuner.html,FH6-Tuner.html /resource:data\Cars.tsv,Cars.tsv"
-set "SOURCES=Version.cs src\AssemblyInfo.cs src\Apex.cs /recurse:src\Telemetry\*.cs /recurse:src\Tuning\*.cs /recurse:src\Garage\*.cs /recurse:src\Dashboard\*.cs"
+set "RESOURCES=/resource:web\Menu.html,Menu.html /resource:data\Cars.tsv,Cars.tsv"
+set "SOURCES=Version.cs src\AssemblyInfo.cs src\Apex.cs /recurse:src\Telemetry\*.cs /recurse:src\Tuning\*.cs /recurse:src\Garage\*.cs /recurse:src\Menu\*.cs"
 set "OPTIONS=/nologo /platform:x64 %REFERENCES% %RESOURCES%"
 
 if /I "%1"=="test" goto test

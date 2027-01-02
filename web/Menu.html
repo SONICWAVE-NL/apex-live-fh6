@@ -1,0 +1,1124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Apex Live</title>
+<style>
+  /* Colour carries meaning here: blue is cold, green is fine, yellow is watch, red is a problem.
+     Everything that is not a reading stays white, grey or aubergine. */
+  :root {
+    --road: #231f2a; --panel: #2e2937; --raised: #3b3547; --line: #4b4459;
+    --paint: #f6f3ee; --dim: #b9b0c6;
+    --cold: #74b9ff; --good: #7fd596; --watch: #ffcb52; --hot: #ff6d61; --slide: #5ad3e2; --other: #d9a2ff;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { height: 100%; }
+  body { margin: 0; display: grid; grid-template: auto minmax(0, 1fr) / 92px minmax(0, 1fr); background: var(--road); color: var(--paint);
+    font: 15px/1.4 Bahnschrift, 'Barlow', 'DIN Alternate', 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; }
+  h1, h2, h3, p, ul { margin: 0; padding: 0; font-weight: 600; }
+  h2 { font-size: 19px; line-height: 1.2; }
+  h3 { font-size: 16px; }
+  p { font-weight: 400; color: var(--dim); }
+  button, input, select, textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 5px; background: var(--road); min-height: 38px; padding: 6px 12px; }
+  button { background: var(--raised); border-color: transparent; cursor: pointer; font-weight: 600; }
+  button:hover:not(:disabled) { border-color: var(--dim); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.main { background: var(--paint); color: var(--road); }
+  button.quiet { background: none; border-color: var(--line); }
+  button.link { background: none; border: 0; padding: 0; min-height: 28px; text-decoration: underline; text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--paint); outline-offset: 2px; }
+  select { background: var(--road); }
+  input[type='number'] { appearance: textfield; text-align: right; }
+  input::-webkit-inner-spin-button { display: none; }
+  label { color: var(--dim); }
+  [hidden] { display: none !important; }
+  .panel { background: var(--panel); border-radius: 8px; padding: 16px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .push { margin-left: auto; }
+  .seg { display: inline-flex; background: var(--panel); border-radius: 6px; padding: 3px; }
+  .seg button { background: none; min-height: 34px; color: var(--dim); }
+  .seg button[aria-pressed='true'] { background: var(--paint); color: var(--road); }
+  .panel .seg { background: var(--road); }
+  .cold { color: var(--cold); } .good { color: var(--good); } .watch { color: var(--watch); } .hot { color: var(--hot); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+  /* Header: visible on every page, so the car is never out of sight */
+  header { grid-column: 1 / -1; display: grid; grid-template-columns: auto auto minmax(140px, 1fr) auto; align-items: center; gap: 0 22px; padding: 10px 18px 0; background: var(--panel); }
+  #gear { width: 54px; font-size: 54px; line-height: 58px; font-weight: 700; text-align: center; }
+  #speed { min-width: 112px; white-space: nowrap; color: var(--dim); }
+  #speed b { font-size: 36px; line-height: 1; color: var(--paint); }
+  #who h1 { font-size: 18px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #who p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #revs { grid-column: 1 / -1; position: relative; height: 12px; margin: 8px -18px 0; background: var(--road); overflow: hidden; }
+  #revs i { position: absolute; inset: 0; background: var(--paint); transform-origin: 0 50%; transform: scaleX(0); }
+  #revs i.watch { background: var(--watch); } #revs i.hot { background: var(--hot); }
+  #revs::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(2.5% - 3px), var(--road) calc(2.5% - 3px) 2.5%); }
+  #revs s { position: absolute; right: 0; bottom: 0; width: 10%; height: 3px; background: var(--hot); z-index: 1; }
+
+  /* Navigation */
+  nav { display: flex; flex-direction: column; gap: 4px; padding: 14px 8px; }
+  nav button { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; background: none; color: var(--dim); font-size: 14px; position: relative; }
+  nav button svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  nav button[aria-current='page'] { background: var(--paint); color: var(--road); }
+  nav button em { position: absolute; top: 5px; right: 12px; min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--watch); color: var(--road); font: 700 13px/20px inherit; font-style: normal; text-align: center; }
+  nav #pin { margin-top: auto; }
+  main { overflow: auto; padding: 16px 18px 20px 6px; }
+  main > section { max-width: 1500px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+
+  /* Drive */
+  #car { display: grid; grid-template: 'fl body fr' auto 'rl body rr' auto / minmax(0, 1fr) minmax(190px, 250px) minmax(0, 1fr); gap: 12px; }
+  #body { grid-area: body; align-self: center; }
+  #body svg { display: block; width: 100%; max-height: 440px; }
+  .wheel { display: grid; align-content: start; gap: 10px; }
+  .wheel .big { display: flex; justify-content: space-between; align-items: baseline; }
+  .wheel .big b { font-size: 34px; line-height: 1; }
+  .wheel dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 10px; margin: 0; }
+  .wheel dt { grid-row: 1; color: var(--dim); font-size: 14px; } .wheel dd { grid-row: 2; margin: 0; font-size: 18px; font-weight: 600; }
+  .meter { height: 10px; border-radius: 2px; background: var(--road); overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--good); transform-origin: 0 50%; }
+  .low { display: grid; grid-template-columns: minmax(0, 1fr) 190px minmax(240px, 340px); gap: 12px; margin-top: 12px; }
+  .low canvas { display: block; width: 100%; height: 150px; }
+  #gripNow { font-size: 21px; font-weight: 600; line-height: 1.2; margin-bottom: 6px; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--dim); font-size: 14px; }
+  .key span::before { content: ''; display: inline-block; width: 12px; height: 4px; margin: 0 6px 3px 0; background: var(--c); }
+  .tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .tables table, .side table { width: 100%; border-collapse: collapse; }
+  .tables h2 { margin-bottom: 8px; }
+  td, th { padding: 6px 0; text-align: right; font-weight: 600; border-bottom: 1px solid var(--raised); }
+  td:first-child, th:first-child { text-align: left; color: var(--dim); font-weight: 400; }
+
+  /* Tune: the whole setup on one sheet */
+  #tuneGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(310px, 380px); gap: 14px; align-items: start; }
+  #sheet { padding: 6px 16px 14px; }
+  .group { padding: 9px 0 7px; border-bottom: 1px solid var(--line); }
+  .group:last-child { border: 0; }
+  .group > h2 { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+  .line { display: grid; grid-template-columns: 124px repeat(2, minmax(0, 1fr)); gap: 8px 16px; align-items: start; padding: 3px 0; }
+  .line > span { padding-top: 8px; color: var(--dim); }
+  .line.head { padding: 0; align-items: end; } .line.head > span { padding: 0; }
+  .line.head > * + * { padding-left: 38px; }
+  .gears { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 8px 16px; padding: 5px 0; }
+  .gears .field { grid-template-columns: 40px 32px minmax(58px, 110px) 32px 32px; }
+  .field { display: grid; grid-template-columns: 32px minmax(58px, 110px) 32px 32px; gap: 3px; align-items: center; }
+  .field > small { font-size: 15px; color: var(--dim); }
+  .field input { width: 100%; padding: 6px 8px; font-size: 17px; font-weight: 600; text-align: center; }
+  .field button { padding: 0; min-height: 38px; }
+  .field .lock { background: none; color: var(--dim); } .field .lock svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; vertical-align: -3px; }
+  .field .lock[aria-pressed='true'] { background: var(--paint); color: var(--road); }
+  .field .try { grid-column: 1 / -1; justify-self: start; color: var(--watch); font-size: 15px; }
+  .field.tip input { border-color: var(--watch); }
+  .field.changed input { background: var(--raised); }
+  .tool { margin-top: 10px; padding: 14px; border-radius: 6px; background: var(--road); display: grid; gap: 12px; }
+  .ask { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+  .ask label { flex: 1 1 170px; } .ask label > * { display: block; width: 100%; margin-top: 4px; color: var(--paint); }
+  .tool .ask input, .tool .ask select { background: var(--panel); }
+  #gearBars div { display: grid; grid-template-columns: 30px 1fr 104px; gap: 10px; align-items: center; }
+  #gearBars i { height: 10px; background: var(--paint); border-radius: 1px; }
+  .side { position: sticky; top: 0; display: grid; gap: 12px; }
+  .steps { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 14px; }
+  .steps li { padding-top: 7px; border-top: 5px solid var(--raised); color: var(--dim); }
+  .steps li.on { border-color: var(--paint); color: var(--paint); font-weight: 600; } .steps li.done { border-color: var(--good); }
+  #test { display: grid; gap: 10px; }
+  #test > .steps { margin: 0; }
+  .fix { padding: 12px 14px; border-radius: 6px; background: var(--road); display: grid; gap: 6px; }
+  .fix .num { display: flex; align-items: center; gap: 12px; font-size: 30px; line-height: 1.1; font-weight: 700; }
+  .fix .num span { color: var(--dim); font-weight: 400; }
+  .fix label { display: flex; align-items: center; gap: 10px; color: var(--paint); font-weight: 600; cursor: pointer; padding: 4px 0; }
+  input[type='checkbox'] { width: 24px; height: 24px; min-height: 0; margin: 0; accent-color: var(--good); }
+  .report { padding: 12px 0; border-top: 1px solid var(--line); display: grid; gap: 6px; }
+  details > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+  details p { padding: 5px 0; }
+  #saveBar { position: sticky; bottom: -20px; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0 -20px; padding: 12px 0; background: var(--road); }
+
+  /* Track */
+  #trackGrid { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(300px, 380px); gap: 14px; height: calc(100vh - 176px); min-height: 480px; }
+  #mapBox { display: grid; grid-template-rows: minmax(0, 1fr) 110px; gap: 10px; }
+  #mapBox > div { position: relative; background: var(--panel); border-radius: 8px; overflow: hidden; }
+  #mapBox canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  #mapKey { position: absolute; left: 14px; bottom: 10px; right: 120px; pointer-events: none; }
+  #mapZoom { position: absolute; right: 10px; top: 10px; display: grid; gap: 4px; } #mapZoom button { width: 42px; padding: 0; }
+  #mapEmpty { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; padding: 20px; pointer-events: none; }
+  #trackSide { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+  #events { overflow: auto; margin: 10px -16px -16px; padding: 0 16px 12px; }
+  #eventBox { display: flex; flex-direction: column; }
+  .event { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 2px; font-weight: 400; }
+  .event b { display: block; font-weight: 600; } .event small { font-size: 14px; color: var(--dim); display: block; }
+  .event b::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; background: var(--c, var(--dim)); }
+  .event[aria-pressed='true'] { background: var(--raised); box-shadow: -8px 0 var(--raised), 8px 0 var(--raised); }
+  .rate { padding: 10px 0; border-top: 1px solid var(--line); } .rate .row { justify-content: space-between; margin-bottom: 6px; }
+  .rate .meter { position: relative; } .rate .meter u { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--paint); }
+
+  /* Garage */
+  #garageGrid { display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(200px, 290px) minmax(220px, 330px) minmax(0, 1fr); gap: 14px; height: calc(100vh - 124px); min-height: 440px; }
+  #garageGrid .panel { overflow: auto; }
+  .pick { display: block; width: 100%; text-align: left; background: none; margin-bottom: 4px; padding: 9px 12px; }
+  .pick small { display: block; font-size: 14px; font-weight: 400; color: var(--dim); }
+  .pick[aria-pressed='true'] { background: var(--paint); color: var(--road); } .pick[aria-pressed='true'] small { color: inherit; }
+  #viewer { display: flex; flex-direction: column; gap: 12px; }
+  #viewer textarea { flex: 1; min-height: 220px; width: 100%; resize: none; padding: 14px; line-height: 1.5; }
+
+  #toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 9; max-width: min(620px, 92vw); padding: 12px 18px; border-radius: 6px; background: var(--paint); color: var(--road); font-weight: 600; }
+  #toast.bad { background: var(--hot); }
+  dialog { border: 0; border-radius: 8px; padding: 22px; max-width: 420px; background: var(--panel); color: var(--paint); } dialog::backdrop { background: #15121acc; }
+  dialog .row { margin-top: 18px; }
+
+  @media (max-width: 1060px) {
+    #tuneGrid { grid-template-columns: minmax(0, 1fr); } #trackGrid { grid-template: auto auto / minmax(0, 1fr); } #tuneGrid .side { grid-row: 1; position: static; }
+    #trackGrid { height: auto; } #mapBox { height: 70vh; min-height: 420px; } #events { max-height: 420px; }
+    .low { grid-template-columns: minmax(0, 1fr) 170px; } .low > :last-child { grid-column: 1 / -1; grid-row: 1; }
+    #garageGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto; height: auto; } #viewer { grid-column: 1 / -1; min-height: 420px; }
+  }
+  @media (max-width: 700px) {
+    body { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+    header { grid-template-columns: auto auto 1fr; gap: 0 10px; padding: 8px 12px 0; } #revs { margin: 6px -12px 0; }
+    #gear { font-size: 40px; width: 36px; line-height: 44px; } #speed { min-width: 0; } #speed b { font-size: 28px; }
+    #who { grid-column: 1 / -1; grid-row: 2; } #runBox { justify-self: end; } #runBox p { display: none; }
+    nav { grid-row: 3; flex-direction: row; padding: 6px; background: var(--panel); } nav button { flex: 1; } nav #pin { display: none; }
+    main { padding: 12px; }
+    #car { grid-template: 'body body' auto 'fl fr' auto 'rl rr' auto / 1fr 1fr; } #body svg { max-height: 240px; }
+    .wheel { padding: 12px; } .wheel .big b { font-size: 26px; } .wheel .big { flex-wrap: wrap; } .wheel dl { gap: 2px 8px; } .wheel dt { font-size: 13px; } .wheel dd { font-size: 16px; }
+    .low { grid-template-columns: minmax(0, 1fr); }
+    .line { grid-template-columns: 1fr 1fr; gap: 4px 12px; } .line > span { grid-column: 1 / -1; padding: 0; } .line.head > :first-child { grid-column: 1 / -1; }
+    .field { grid-template-columns: 30px minmax(44px, 1fr) 30px 28px; } .gears .field { grid-template-columns: 34px 30px minmax(44px, 1fr) 30px 28px; }
+    .line .field > button { min-height: 42px; }
+    #garageGrid { grid-template-columns: minmax(0, 1fr); } #saveBar { bottom: -12px; } #toast { bottom: 90px; width: 92vw; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div id="gear" aria-label="Gear">–</div>
+  <div id="speed"><b>0</b> <span>km/h</span></div>
+  <div id="who"><h1>No car yet</h1><p id="status">Starting…</p></div>
+  <div id="runBox" class="row"><p id="runText"></p><button id="reset" title="Saves this run and starts a fresh one">New run</button></div>
+  <div id="revs" aria-hidden="true"><i></i><s></s></div>
+</header>
+
+<nav aria-label="Pages">
+  <button data-page="drive" title="Key 1"><svg viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0M12 14l4-5" /><circle cx="12" cy="14" r="1.5" /></svg>Drive</button>
+  <button data-page="tune" title="Key 2 or S"><svg viewBox="0 0 24 24"><path d="M5 4v6m0 4v6M12 4v2m0 4v10M19 4v9m0 4v3M3 12h4M10 8h4M17 15h4" /></svg>Tune<em id="tuneCount" hidden></em></button>
+  <button data-page="track" title="Key 3"><svg viewBox="0 0 24 24"><path d="M5 20c-3-5 1-7 5-7s5-2 3-5 4-6 7-3-1 6 0 9-2 7-6 6-5-3-9 0z" /></svg>Track</button>
+  <button data-page="garage" title="Key 4 or G"><svg viewBox="0 0 24 24"><path d="M3 20V9l9-5 9 5v11M7 20v-8h10v8M7 16h10" /></svg>Garage</button>
+  <button id="pin" aria-pressed="false" title="Key T. Keep this window above the game."><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7" /></svg><span>On top</span></button>
+</nav>
+
+<main>
+  <section id="drive">
+    <div class="bar"><div class="seg" id="driveTabs"><button data-v="car">Car</button><button data-v="engine">Engine and session</button><button data-v="surface">Road surface</button></div>
+      <div class="seg push" id="speedUnit"><button data-v="kmh">km/h</button><button data-v="mph">mph</button></div></div>
+    <div data-drive="car">
+      <div id="car"><div id="body"></div></div>
+      <div class="low">
+        <div class="panel"><canvas id="inputs" aria-label="Throttle, brake and steering over the last ten seconds"></canvas><div class="key"><span style="--c: var(--good)">Throttle</span><span style="--c: var(--hot)">Brake</span><span style="--c: var(--paint)">Steering</span><span style="--c: none">last 10 seconds</span></div></div>
+        <div class="panel"><canvas id="gforce" aria-label="G force"></canvas><p id="gText">0.00 g</p></div>
+        <div class="panel"><p>Grip right now</p><div id="gripNow">Waiting for motion</div><p id="gripTip"></p></div>
+      </div>
+    </div>
+    <div data-drive="engine" class="tables" id="engine"></div>
+    <div data-drive="surface"><div class="tables" id="surface"></div><p style="margin-top: 12px">Kerbs and standing water explain short spikes in tire slip. The grip test ignores those moments.</p></div>
+  </section>
+
+  <section id="tune">
+    <div class="panel" id="tuneEmpty"><h2>Pick a car to tune</h2><p style="margin: 8px 0 14px">Drive any car in Free Roam and its setup sheet opens here. You can also open a car you have driven before, without the game running.</p><button class="main" id="toGarage">Choose from garage</button></div>
+    <div id="tuneBody">
+      <div class="bar"><div class="seg" id="mode"><button data-v="road">Road grip</button><button data-v="drift">Drift practice</button></div><button class="quiet" id="openStarter">Starter tune</button><button class="quiet" id="openReport">Report a handling problem</button>
+        <div class="seg push" id="pressureUnit"><button data-v="psi">PSI</button><button data-v="bar">bar</button></div></div>
+      <div id="tuneGrid">
+        <div>
+          <form class="panel" id="starter" hidden style="margin-bottom: 14px"></form>
+          <div class="panel" id="report" hidden style="margin-bottom: 14px">
+            <h2>What does the car do?</h2>
+            <div class="ask" style="margin: 10px 0"><label>Problem<select id="problem"></select></label><label>When<select id="phase"></select></label><label>Note, optional<input id="reportNote" maxlength="160" placeholder="Turn 4, wet road" /></label><button class="main" id="addReport">Add report</button></div>
+            <p>Reports stay with this car. A matching test suggestion moves to the top.</p>
+            <div id="reportList"></div>
+          </div>
+          <div class="panel" id="sheet"></div>
+          <div id="saveBar"><button class="main" id="save">Save and start test</button><button class="quiet" id="discard">Undo my edits</button><p id="draftText"></p></div>
+        </div>
+        <aside class="side"><div class="panel" id="test"></div></aside>
+      </div>
+    </div>
+  </section>
+
+  <section id="track">
+    <div class="bar"><div class="seg" id="colour"><button data-v="issue">Problems</button><button data-v="speed">Speed</button><button data-v="pedals">Pedals</button></div><p id="routeText"></p>
+      <div class="row push"><button class="quiet" id="openTrack">Open a saved route</button><button id="liveRoute" class="main" hidden>Back to current run</button></div></div>
+    <div id="trackGrid">
+      <div id="mapBox">
+        <div><canvas id="map" tabindex="0" aria-label="Route map. Arrow left and right move along the route."></canvas>
+          <div id="mapEmpty"><h2>Drive to draw your route</h2><p>Every slide, lock-up and bottoming moment is marked where it happened.</p></div>
+          <div id="mapKey" class="key"></div>
+          <div id="mapZoom"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="fit">Fit</button></div></div>
+        <div><canvas id="profile" aria-label="Speed and elevation along the route"></canvas></div>
+      </div>
+      <div id="trackSide">
+        <div class="panel side" id="point" style="position: static"></div>
+        <div class="panel" id="eventBox"><div class="seg" id="eventTabs"><button data-v="moments">Moments</button><button data-v="run">Whole run</button></div><div id="events"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="garage">
+    <div id="garageGrid"><div class="panel" id="cars"></div><div class="panel" id="files"></div><div class="panel" id="viewer"></div></div>
+  </section>
+</main>
+<div id="toast" role="status" hidden></div>
+<dialog id="ask"><h2></h2><p style="margin-top: 8px"></p><div class="row"><button class="main" value="yes"></button><button class="quiet" value="no">Cancel</button></div></dialog>
+
+<script>
+'use strict'
+const $ = (id) => document.getElementById(id)
+const host = window.chrome.webview
+const send = (cmd, data) => host.postMessage(JSON.stringify({ cmd, car: car.id || '', ...data }))
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim()
+const C = Object.fromEntries(['road', 'panel', 'raised', 'line', 'paint', 'dim', 'cold', 'good', 'watch', 'hot', 'slide', 'other'].map((n) => [n, css(n)]))
+const level = (v, warn, high) => (v >= high ? 'hot' : v >= warn ? 'watch' : 'good')
+const heat = (t) => (t < 60 ? 'cold' : level(t, 100, 115))
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+const num = (s) => (s == null || s === '' ? NaN : Number(s))
+const WHEELS = ['Front left', 'Front right', 'Rear left', 'Rear right']
+
+// el('p', { className: 'x' }, 'text', child) builds an element. Text is never parsed as HTML.
+function el(tag, props, ...kids) {
+  const node = Object.assign(document.createElement(tag), props)
+  node.append(...kids.filter((k) => k != null && k !== false))
+  return node
+}
+
+let car = {} // the car being tuned
+let live = null // latest telemetry
+let run = { frames: 0, stats: [], proposal: { cards: [], notes: [] }, patterns: [], incidents: [], comparison: [] }
+let prefs = { page: 'drive', drive: 'car', speed: 'kmh', pressure: 'psi', colour: 'issue', events: 'moments' }
+const kmh = () => prefs.speed === 'kmh'
+const speedText = (v) => Math.round(kmh() ? v : v / 1.609344)
+
+function toast(text, bad) {
+  $('toast').textContent = text
+  $('toast').className = bad ? 'bad' : ''
+  $('toast').hidden = false
+  clearTimeout(toast.timer)
+  toast.timer = setTimeout(() => ($('toast').hidden = true), bad ? 8000 : 4500)
+}
+function ask(title, text, yes) {
+  const d = $('ask')
+  d.querySelector('h2').textContent = title
+  d.querySelector('p').textContent = text
+  d.querySelector('.main').textContent = yes
+  d.showModal()
+  return new Promise((done) => {
+    d.onclose = () => done(false) // Esc
+    d.querySelectorAll('button').forEach((b) => (b.onclick = () => { done(b.value === 'yes'); d.close() }))
+  })
+}
+// Segmented switches. Choices are remembered by the app.
+function segment(id, key, changed) {
+  const draw = () => $(id).querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === prefs[key]))
+  $(id).onclick = (e) => {
+    const v = e.target.closest('button')?.dataset.v
+    if (!v) return
+    setPref(key, v)
+    draw()
+    changed()
+  }
+  return () => (draw(), changed())
+}
+function setPref(key, value) {
+  prefs[key] = value
+  send('prefs', { prefs: JSON.stringify(prefs) })
+}
+
+/* ---------- Pages and keys ---------- */
+const PAGES = ['drive', 'tune', 'track', 'garage']
+function show(page, remember = true) {
+  if (!PAGES.includes(page)) page = 'drive'
+  if (remember) setPref('page', page)
+  for (const p of PAGES) $(p).hidden = p !== page
+  document.querySelectorAll('nav [data-page]').forEach((b) => (b.dataset.page === page ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')))
+  if (page === 'garage') send('garage')
+  if (page === 'track') drawTrack()
+}
+document.querySelectorAll('nav [data-page]').forEach((b) => (b.onclick = () => show(b.dataset.page)))
+$('pin').onclick = () => send('top')
+$('reset').onclick = () => send('reset')
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey || $('ask').open) return
+  if (e.target.matches('input, select, textarea')) {
+    if (e.key === 'Escape') e.target.blur()
+    return
+  }
+  const key = e.key.toLowerCase()
+  if (key >= '1' && key <= '4') show(PAGES[key - 1])
+  else if (key === 's') show('tune')
+  else if (key === 'g') show('garage')
+  else if (key === 't') send('top')
+  else if (key === 'escape') focusPoint(-1)
+  else if (!$('track').hidden && (key === 'arrowleft' || key === 'arrowright') && route.pts.length) {
+    e.preventDefault()
+    focusPoint(clamp((focus < 0 ? route.pts.length - 1 : focus) + (key === 'arrowright' ? 1 : -1) * (e.shiftKey ? 20 : 3), 0, route.pts.length - 1))
+  }
+})
+
+/* ---------- Drive ---------- */
+$('body').innerHTML = `<svg viewBox="0 0 240 420" role="img" aria-label="Car seen from above, tires coloured by temperature">
+  ${[[14, 62], [190, 62], [14, 284], [190, 284]].map(([x, y], i) => `<g class="tire" id="tire${i}"><rect x="${x}" y="${y}" width="36" height="78" rx="9" fill="${C.raised}"/><path d="M${x + 12} ${y + 8}v62M${x + 24} ${y + 8}v62" stroke="${C.road}" stroke-width="3"/></g>`).join('')}
+  <path d="M68 44C74 22 92 12 120 12s46 10 52 32l8 62-4 46v88l8 60-6 74c-3 22-20 32-58 32s-55-10-58-32l-6-74 8-60v-88l-4-46z" fill="${C.raised}" stroke="${C.line}" stroke-width="2"/>
+  <path d="M82 148c20-14 56-14 76 0l-8 46c-18-7-42-7-60 0zM88 306c18 8 46 8 64 0l8 36c-22 12-58 12-80 0zM74 166l10 36v84l-10 26zM166 166l-10 36v84l10 26z" fill="${C.road}"/>
+  <path d="M78 40l20-8M162 40l-20-8" stroke="${C.paint}" stroke-width="6" stroke-linecap="round"/><path id="brakeLights" d="M76 388h28M136 388h28" stroke="${C.line}" stroke-width="7" stroke-linecap="round"/></svg>`
+const wheelUi = WHEELS.map((name, i) => {
+  const temp = el('b', {}, '–'), travel = el('dd', {}, '–'), slip = el('dd', {}, '–'), mm = el('dd', {}, '–'), ratio = el('dd', {}, '–'), angle = el('dd', {}, '–'), rpm = el('dd', {}, '–')
+  const fill = el('i'), note = el('span', { className: 'watch' }), target = el('p')
+  const box = el('div', { className: 'panel wheel' }, el('div', { className: 'row' }, el('h3', {}, name), el('span', { className: 'push' }, note)), el('div', { className: 'big' }, temp, target), el('div', { className: 'meter', title: 'Suspension travel' }, fill),
+    el('dl', {}, el('dt', {}, 'Travel'), travel, el('dt', {}, 'Slip'), slip, el('dt', {}, 'Wheel rpm'), rpm), el('dl', {}, el('dt', {}, 'Travel mm'), mm, el('dt', {}, 'Slip ratio'), ratio, el('dt', {}, 'Slip angle'), angle))
+  box.style.gridArea = ['fl', 'fr', 'rl', 'rr'][i]
+  $('car').append(box)
+  return { temp, travel, slip, mm, ratio, angle, rpm, fill, note, target }
+})
+function put(node, text, cls) {
+  if (node.textContent !== text) node.textContent = text
+  if (cls !== undefined && node.className !== cls) node.className = cls
+}
+const trace = []
+function drawDrive() {
+  if (!live) return
+  const d = live
+  for (let i = 0; i < 4; i++) {
+    const u = wheelUi[i], t = d.travel[i], s = d.slip[i]
+    put(u.temp, Math.round(d.temp[i]) + ' °C', heat(d.temp[i]))
+    put(u.travel, (t * 100).toFixed(0) + '%', level(t, .9, .985))
+    put(u.slip, s.toFixed(2), level(s, .8, 1.1))
+    put(u.mm, d.mm[i].toFixed(0))
+    put(u.ratio, d.ratio[i].toFixed(2), level(Math.abs(d.ratio[i]), .8, 1.1))
+    put(u.angle, d.angle[i].toFixed(2), level(Math.abs(d.angle[i]), .8, 1.1))
+    put(u.rpm, String(Math.round(d.wrpm[i])))
+    put(u.note, d.kerb[i] ? 'On kerb' : d.water[i] > .01 ? 'In water' : '')
+    u.fill.style.transform = `scaleX(${clamp(t)})`
+    u.fill.style.background = C[level(t, .9, .985)]
+    const tire = $('tire' + i)
+    tire.firstElementChild.setAttribute('fill', C[heat(d.temp[i])])
+    if (i < 2) tire.setAttribute('transform', `rotate(${d.steer * 24} ${i ? 208 : 32} 101)`)
+  }
+  $('brakeLights').setAttribute('stroke', d.brake > .03 ? C.hot : C.line)
+  put($('gripNow'), d.grip)
+  put($('gripTip'), d.tip)
+}
+function drawPressure() {
+  for (let i = 0; i < 4; i++) {
+    const v = num(car.values?.[i < 2 ? 0 : 1])
+    put(wheelUi[i].target, v ? 'Set to ' + pressure(v) : 'Pressure not entered')
+  }
+}
+const pressure = (psi) => (prefs.pressure === 'bar' ? (psi / 14.503774).toFixed(2) + ' bar' : (+psi).toFixed(1) + ' PSI')
+
+function canvas(node) {
+  const r = devicePixelRatio || 1, w = node.clientWidth, h = node.clientHeight
+  if (node.width !== Math.round(w * r) || node.height !== Math.round(h * r)) { node.width = Math.round(w * r); node.height = Math.round(h * r) }
+  const g = node.getContext('2d')
+  g.setTransform(r, 0, 0, r, 0, 0)
+  g.clearRect(0, 0, w, h)
+  g.font = '14px Bahnschrift, Barlow, "Segoe UI", sans-serif'
+  return [g, w, h]
+}
+function drawInputs() {
+  const [g, w, h] = canvas($('inputs')), now = trace.at(-1)?.at || 0
+  g.fillStyle = C.line
+  g.fillRect(0, h / 2, w, 1)
+  const plot = (colour, y, width) => {
+    g.strokeStyle = colour; g.lineWidth = width; g.beginPath()
+    for (const t of trace) g.lineTo(w - ((now - t.at) / 10000) * w, y(t))
+    g.stroke()
+  }
+  plot(C.paint, (t) => h / 2 + t.steer * (h / 2 - 4), 1.5)
+  plot(C.good, (t) => h - 3 - t.gas * (h - 6), 2.5)
+  plot(C.hot, (t) => h - 3 - t.brake * (h - 6), 2.5)
+}
+function drawG() {
+  const [g, w, h] = canvas($('gforce')), r = Math.min(w, h) / 2 - 4, x = w / 2, y = h / 2
+  g.strokeStyle = C.line; g.lineWidth = 1
+  for (const k of [.5, 1]) { g.beginPath(); g.arc(x, y, r * k, 0, 7); g.stroke() }
+  g.fillStyle = C.line; g.fillRect(x - r, y, 2 * r, 1); g.fillRect(x, y - r, 1, 2 * r)
+  const at = (t) => [x - clamp(t.gx / 1.6, -1, 1) * r, y + clamp(t.gz / 1.6, -1, 1) * r]
+  trace.slice(-40).forEach((t, i, all) => { g.globalAlpha = (i + 1) / all.length * .5; g.fillStyle = C.dim; g.beginPath(); g.arc(...at(t), 3, 0, 7); g.fill() })
+  g.globalAlpha = 1
+  const last = trace.at(-1)
+  if (last) { g.fillStyle = C.paint; g.beginPath(); g.arc(...at(last), 7, 0, 7); g.fill() }
+  put($('gText'), last ? Math.hypot(last.gx, last.gz).toFixed(2) + ' g, circle is 1.6 g' : 'No reading yet')
+}
+// Reading tables keep their cells and only change the text.
+function table(box, title) {
+  const body = el('table'), cells = new Map()
+  box.append(el('div', { className: 'panel' }, el('h2', {}, title), body))
+  return (rows) => {
+    for (const [name, value, cls = ''] of rows) {
+      if (!cells.has(name)) { const td = el('td'); cells.set(name, td); body.append(el('tr', {}, el('td', {}, name), td)) }
+      put(cells.get(name), value, cls)
+    }
+  }
+}
+const tPower = table($('engine'), 'Power and inputs'), tChassis = table($('engine'), 'Chassis'), tSession = table($('engine'), 'Session')
+const tSurface = WHEELS.map((w) => table($('surface'), w)), tAssist = table($('surface'), 'Assist signals')
+const pct = (v) => Math.round(v * 100) + '%', time = (s) => (s > 0 ? Math.floor(s / 60) + ':' + (s % 60).toFixed(3).padStart(6, '0') : '–')
+function drawEngine() {
+  const d = live
+  if (!d) return
+  tPower([['Power', (d.power / 1000).toFixed(0) + ' kW'], ['Torque', d.torque.toFixed(0) + ' Nm'], ['Boost', d.boost.toFixed(1) + ' PSI'], ['Fuel', pct(d.fuel)], ['Engine speed', d.rpm.toFixed(0) + ' rpm'], ['Idle', d.idle.toFixed(0) + ' rpm'], ['Maximum', d.max.toFixed(0) + ' rpm'], ['Throttle', pct(d.gas)], ['Brake', pct(d.brake)], ['Clutch', pct(d.clutch)], ['Handbrake', pct(d.hand)], ['Steering', pct(d.steer)], ['Cylinders', String(d.cyl)]])
+  const axis = ['sideways', 'vertical', 'forward'], turn = ['pitch', 'yaw', 'roll'], att = ['Yaw', 'Pitch', 'Roll']
+  tChassis([...d.g.map((v, i) => ['G ' + axis[i], v.toFixed(2) + ' g']), ...d.vel.map((v, i) => ['Speed ' + axis[i], v.toFixed(1) + ' m/s']), ...d.rot.map((v, i) => ['Rate of ' + turn[i], v.toFixed(2) + ' rad/s']), ...d.att.map((v, i) => [att[i] + ' angle', v.toFixed(1) + '°'])])
+  tSession([['Lap', String(d.lap + 1)], ['Position', d.place ? String(d.place) : '–'], ['Current lap', time(d.laps[2])], ['Last lap', time(d.laps[1])], ['Best lap', time(d.laps[0])], ['Race time', time(d.laps[3])], ['Distance', (d.dist / 1000).toFixed(2) + ' km'], ...['X', 'Y', 'Z'].map((a, i) => ['World ' + a, d.pos[i].toFixed(1)]), ['Car class ID', String(d.cls)], ['Packet time', d.ms + ' ms']])
+}
+function drawSurface() {
+  const d = live
+  if (!d) return
+  tSurface.forEach((t, i) => t([['Kerb', d.kerb[i] ? 'Touching' : 'Clear', d.kerb[i] ? 'watch' : ''], ['Puddle depth', d.water[i].toFixed(3), d.water[i] > .01 ? 'cold' : ''], ['Surface rumble', d.rumble[i].toFixed(3)]]))
+  tAssist([['Driving line', String(d.line)], ['AI brake difference', String(d.aiBrake)]])
+}
+const drawDriveTabs = segment('driveTabs', 'drive', () => { document.querySelectorAll('[data-drive]').forEach((n) => (n.hidden = n.dataset.drive !== prefs.drive)); paint() })
+const drawSpeedUnit = segment('speedUnit', 'speed', () => { header(); drawTrack() })
+
+function header() {
+  const d = live
+  put($('speed').firstElementChild, d ? String(speedText(d.speed)) : '–')
+  put($('speed').lastElementChild, kmh() ? 'km/h' : 'mph')
+  put($('gear'), !d ? '–' : d.gear === 0 ? 'R' : d.gear > 10 ? 'N' : String(d.gear))
+  const revs = d && d.max > 0 ? clamp(d.rpm / d.max) : 0, needle = $('revs').firstElementChild
+  needle.style.transform = `scaleX(${revs})`
+  needle.className = revs >= .97 ? 'hot' : revs >= .88 ? 'watch' : ''
+}
+
+// One redraw per screen refresh, for the page that is open.
+let queued = false
+function paint() {
+  if (queued) return
+  queued = true
+  requestAnimationFrame(() => {
+    queued = false
+    header()
+    if ($('drive').hidden) return
+    if (prefs.drive === 'car') { drawDrive(); drawInputs(); drawG() }
+    if (prefs.drive === 'engine') drawEngine()
+    if (prefs.drive === 'surface') drawSurface()
+  })
+}
+
+/* ---------- Tune: setup sheet ---------- */
+// Numbers are positions in settingNames (Settings.cs).
+const GROUPS = [
+  { name: 'Tires', rows: [['Pressure', 0, 1]] },
+  { name: 'Gearing', gears: true },
+  { name: 'Alignment', rows: [['Camber °', 13, 14], ['Toe °', 15, 16], ['Caster °', 17, null]] },
+  { name: 'Anti-roll bars', rows: [['Stiffness', 18, 19]] },
+  { name: 'Springs', rows: [['Stiffness', 20, 21], ['Ride height', 22, 23]], step: true },
+  { name: 'Damping', rows: [['Rebound', 24, 25], ['Bump', 26, 27]] },
+  { name: 'Aero', rows: [['Downforce', 28, 29]] },
+  { name: 'Brakes', rows: [['Balance %', 30, null], ['Pressure %', 31, null]] },
+  { name: 'Differential', rows: [['Acceleration %', 32, 34], ['Deceleration %', 33, 35], ['Rear split %', null, 36]] },
+]
+const groupOf = (i) => (i < 2 ? 0 : i < 13 ? 1 : i < 18 ? 2 : i < 20 ? 3 : i < 24 ? 4 : i < 28 ? 5 : i < 30 ? 6 : i < 32 ? 7 : 8)
+const label = (i) => ({ 0: 'Front tire pressure', 1: 'Rear tire pressure', 2: 'Final drive', 17: 'Caster', 30: 'Brake balance', 31: 'Brake pressure', 32: 'Front diff acceleration', 33: 'Front diff deceleration', 34: 'Rear diff acceleration', 35: 'Rear diff deceleration', 36: 'Rear power split' })[i] || car.keys[i].replace(' °', '').replace('anti-roll', 'anti-roll bar').replace('height', 'ride height')
+const clickSize = (i) => (i < 2 ? (prefs.pressure === 'bar' ? .01 : .5) : i < 13 ? .01 : i < 28 ? .1 : 1)
+const fitted = (i) => i < 32 || car.drive === 'AWD' || (i !== 36 && (car.drive === 'RWD' ? i >= 34 : i < 34))
+let values = Array(37).fill(null), locks = Array(37).fill(false), inc = '', drift = false, dirty = false, reports = []
+const fields = new Map()
+let sheetFor = ''
+
+const LOCK = '<svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"/></svg>'
+function field(i, prefix) {
+  const input = el('input', { id: 'v' + i, inputMode: 'decimal', autocomplete: 'off', placeholder: '–' })
+  input.setAttribute('aria-label', label(i))
+  const bar = () => i < 2 && prefs.pressure === 'bar'
+  const step = (dir) => {
+    const old = num(input.value.replace(',', '.'))
+    if (!Number.isFinite(old)) return input.focus()
+    input.value = String(+(old + dir * clickSize(i)).toFixed(2))
+    input.oninput()
+  }
+  input.oninput = () => {
+    const v = input.value.trim().replace(',', '.')
+    input.setCustomValidity(v === '' || v === '-' || Number.isFinite(+v) ? '' : 'Enter a number')
+    values[i] = v === '' ? null : bar() && Number.isFinite(+v) ? String(+(+v * 14.503774).toFixed(4)) : v
+    edited()
+  }
+  input.onkeydown = (e) => {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); step(e.key === 'ArrowUp' ? 1 : -1) }
+    if (e.key === 'Enter') { const all = [...document.querySelectorAll('#sheet .field input')]; all[all.indexOf(input) + 1]?.focus() }
+  }
+  input.onfocus = () => input.select()
+  input.onblur = sync
+  const less = el('button', { type: 'button', onclick: () => step(-1) }, '−'), more = el('button', { type: 'button', onclick: () => step(1) }, '+')
+  less.setAttribute('aria-label', 'Lower ' + label(i)); more.setAttribute('aria-label', 'Raise ' + label(i))
+  const lock = el('button', { type: 'button', className: 'lock', innerHTML: LOCK, title: 'Lock: never suggest changing this', onclick: () => { locks[i] = !locks[i]; edited() } })
+  lock.setAttribute('aria-label', 'Lock ' + label(i))
+  const hint = el('span', { className: 'try', hidden: true })
+  const box = el('div', { className: 'field' }, prefix && el('small', {}, prefix), less, input, more, lock, hint)
+  fields.set(i, { input, lock, hint, box, show: () => { const v = values[i]; return v == null || v === '' ? '' : bar() && Number.isFinite(+v) ? (+v / 14.503774).toFixed(2) : v } })
+  return box
+}
+function buildSheet() {
+  const key = car.id + car.drive
+  if (sheetFor === key) return
+  sheetFor = key
+  fields.clear()
+  const sheet = $('sheet')
+  sheet.replaceChildren()
+  for (const g of GROUPS) {
+    const box = el('div', { className: 'group' }, el('h2', {}, g.name))
+    if (g.gears) {
+      const calc = el('button', { type: 'button', className: 'link', onclick: () => { $('gearCalc').hidden = !$('gearCalc').hidden; drawGearCalc() } }, 'Ratio calculator')
+      box.firstChild.append(calc)
+      box.append(el('div', { className: 'gears' }, ...Array.from({ length: 11 }, (_, k) => field(k + 2, k ? String(k) : 'Final'))), gearCalc())
+    } else {
+      const rows = g.rows.filter((r) => r.slice(1).some((i) => i != null && fitted(i)))
+      const sides = [1, 2].filter((k) => rows.some((r) => r[k] != null && fitted(r[k])))
+      if (rows.some((r) => r[1] != null && r[2] != null)) { box.firstChild.remove(); box.append(el('div', { className: 'line head' }, el('h2', {}, g.name), ...[1, 2].map((k) => el('span', {}, !sides.includes(k) ? '' : k === 1 ? 'Front' : 'Rear')))) }
+      for (const [name, a, b] of rows) box.append(el('div', { className: 'line' }, el('span', {}, name), a != null && fitted(a) ? field(a) : el('i'), b != null && fitted(b) ? field(b) : el('i')))
+      if (g.step) {
+        const input = el('input', { id: 'inc', inputMode: 'decimal', placeholder: 'Optional', style: 'width:110px' })
+        input.oninput = () => { inc = input.value.trim().replace(',', '.'); edited() }
+        box.append(el('label', { className: 'row', style: 'padding-top:6px' }, 'Ride height change per click in FH6', input))
+      }
+    }
+    sheet.append(box)
+  }
+}
+// Puts the current values in the fields without touching the one being typed in.
+function sync() {
+  if (!car.id) return
+  const tips = new Map(cards().map((c) => [c.field, c.to]))
+  for (const [i, f] of fields) {
+    if (document.activeElement !== f.input) f.input.value = f.show()
+    f.lock.setAttribute('aria-pressed', !!locks[i])
+    const tip = tips.get(i), same = (values[i] ?? '') === (car.values[i] ?? '')
+    f.box.classList.toggle('changed', !same)
+    f.box.classList.toggle('tip', !!tip)
+    f.hint.hidden = !tip
+    if (tip) put(f.hint, 'Try ' + tip)
+  }
+  if (document.activeElement !== $('inc')) $('inc').value = inc
+  $('mode').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.v === 'drift') === drift))
+  $('discard').disabled = !dirty
+  put($('draftText'), dirty ? 'You have unsaved edits. They are kept if you leave.' : 'Matches the saved setup.')
+  drawPressure()
+}
+const draft = () => ({ values: JSON.stringify(values), inc, locks: JSON.stringify(locks), drift: String(drift) })
+function edited() {
+  dirty = true
+  send('draft', draft())
+  sync()
+  drawGearCalc()
+  drawReports()
+}
+$('mode').onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v) { drift = v === 'drift'; edited() } }
+const drawPressureUnit = segment('pressureUnit', 'pressure', () => car.id && sync())
+$('save').onclick = () => {
+  const bad = [...fields.values()].find((f) => !f.input.checkValidity())
+  if (bad) { bad.input.focus(); return toast('Enter a number in ' + bad.input.ariaLabel.toLowerCase(), true) }
+  send('save', draft())
+}
+$('discard').onclick = async () => { if (await ask('Undo your edits?', 'The sheet goes back to the last saved setup for this car.', 'Undo edits')) send('discard') }
+$('toGarage').onclick = () => show('garage')
+function jump(i) {
+  show('tune')
+  const f = fields.get(i)
+  if (f) { f.box.scrollIntoView({ block: 'center' }); f.input.focus() }
+}
+
+/* ---------- Tune: gear ratio calculator ---------- */
+const gear = { field: 2, unit: 'km/h', now: '', goal: '' }
+function gearCalc() {
+  const which = el('select', { id: 'gearField' }, ...Array.from({ length: 11 }, (_, i) => new Option(i ? 'Gear ' + i : 'Final drive', i + 2)))
+  const now = el('input', { id: 'gearNow', type: 'number', min: 0, step: 'any' }), goal = el('input', { id: 'gearGoal', type: 'number', min: 0, step: 'any' })
+  which.onchange = () => { gear.field = +which.value; gear.now = gear.goal = now.value = goal.value = ''; drawGearCalc() }
+  now.oninput = goal.oninput = () => { gear.now = now.value; gear.goal = goal.value; drawGearCalc() }
+  return el('div', { className: 'tool', id: 'gearCalc', hidden: true }, el('p', {}, 'Read the speed at redline from the gearing graph in FH6, then enter the speed you want. For final drive, use top gear.'),
+    el('div', { className: 'ask' }, el('label', {}, 'Change', which), el('label', {}, 'Speed now', now), el('label', {}, 'Speed wanted', goal)),
+    el('p', { id: 'gearResult' }), el('div', {}, el('button', { type: 'button', id: 'gearUse', className: 'main' }, 'Put in my setup')), el('div', { id: 'gearBars' }))
+}
+function drawGearCalc() {
+  if (!$('gearCalc') || $('gearCalc').hidden) return
+  const k = gear.field, now = +gear.now, goal = +gear.goal, old = num(values[k]), out = $('gearResult'), use = $('gearUse')
+  const target = Math.round(((old * now) / goal) * 100) / 100
+  use.disabled = true
+  $('gearBars').replaceChildren()
+  if (!(old > 0)) return put(out, 'Enter your current ' + label(k).toLowerCase() + ' in the sheet first.')
+  if (!(now > 0 && goal > 0)) return put(out, 'Enter both speeds, in the same unit.')
+  if (!(target >= .1 && target <= 20)) return put(out, 'That gives a ratio outside the possible range. Check the speeds.')
+  const above = num(values[k - 1]), below = num(values[k + 1])
+  const crossed = k > 2 && ((k > 3 && above > 0 && target >= above) || (k < 12 && below > 0 && target <= below))
+  const other = cards().find((c) => c.field === k && +c.to !== target)
+  put(out, label(k) + ' ' + old.toFixed(2) + ' to ' + target.toFixed(2) + '. ' + (locks[k] ? 'This setting is locked.' : crossed ? 'This would overlap the next gear. Pick a closer speed.' : old === target ? 'No change needed.' : other ? 'The grip test suggests ' + other.to + ' for traction. Choose one goal per test.' : 'Power and drag can still limit the real speed.'))
+  use.disabled = !!locks[k] || crossed || old === target
+  use.onclick = () => { const reached = String(+((now * old) / target).toFixed(1)); values[k] = target.toFixed(2); gear.now = $('gearNow').value = reached; edited(); toast('Ratio added to your sheet. Set it in FH6 as well, then save.') }
+  let ref = k
+  if (k === 2) for (let i = 3; i < 13; i++) if (num(values[i]) > 0) ref = i
+  if (ref === 2) return
+  const list = []
+  for (let i = 3; i < 13; i++) if (num(values[i]) > 0) { const before = (now * values[ref]) / values[i]; list.push([i - 2, before, before * (i === k || k === 2 ? old / target : 1)]) }
+  const max = Math.max(...list.map((s) => s[2]))
+  $('gearBars').append(...list.map(([n, a, b]) => el('div', {}, String(n), el('i', { style: `width:${(100 * b) / max}%` }), el('span', {}, Math.round(a) === Math.round(b) ? String(Math.round(a)) : Math.round(a) + ' to ' + Math.round(b)))))
+}
+
+/* ---------- Tune: starter setup ---------- */
+// Same formulas and saved fields as the standalone calculator (FH6-Tuner.html).
+const UNITS = ['kg · bar · kgf/mm', 'lb · psi · lb/in', 'kg · bar · N/mm'], MODES = ['Road', 'Rally', 'Drift', 'Drag', 'High speed']
+const startForm = { mode: 'Road', units: UNITS[0], mass: '', front: '' }
+function buildStarter() {
+  const choose = (key, options, names = options) => { const s = el('select', { id: 's_' + key }, ...options.map((o, i) => new Option(names[i], o))); s.value = startForm[key]; s.onchange = () => { if (key === 'units' && startForm.mass) { const was = startForm.units === UNITS[1], is = s.value === UNITS[1]; if (was !== is) startForm.mass = $('s_mass').value = (startForm.mass * (is ? 2.20462 : 1 / 2.20462)).toFixed(0) } startForm[key] = s.value; drawStarter(true) }; return s }
+  const entry = (key, props) => { const i = el('input', { id: 's_' + key, type: 'number', step: 'any', value: startForm[key], ...props }); i.oninput = () => { startForm[key] = i.value; drawStarter(true) }; return i }
+  $('starter').replaceChildren(el('h2', {}, 'Starter tune'), el('p', { style: 'margin:4px 0 10px' }, 'Gives you a first setup from weight and balance. Read both from the upgrade screen in FH6.'),
+    el('div', { className: 'ask' }, el('label', {}, 'Event', choose('mode', MODES)), el('label', {}, 'Units', choose('units', UNITS, ['kg, kgf/mm', 'lb, lb/in', 'kg, N/mm'])), el('label', {}, 'Weight', entry('mass', { min: 100, max: 30000, placeholder: 'Required' })), el('label', {}, 'Front weight %', entry('front', { min: 15, max: 85, placeholder: 'Required' }))),
+    el('div', { id: 'starterOut' }))
+  drawStarter(false)
+}
+function starterTune() {
+  const m = MODES.indexOf(startForm.mode), u = UNITS.indexOf(startForm.units), imp = u === 1, w = +startForm.front, kg = startForm.mass / (imp ? 2.20462 : 1), d = car.drive
+  if (!(startForm.mass >= 100 && startForm.mass <= 30000 && w >= 15 && w <= 85)) return null
+  const [pf, pr, cf, cr, caster, a, b, h, hz, reb, af, ar] = [[28, 28, -1.7, -1.2, 6, 24, 28, 20, 2, 10, 75, 60], [24, 24, -1, -.7, 5.5, 13, 16, 75, 1.55, 7, 60, 55], [29, 34, -3, -.6, 7, 28, 21, 30, 1.85, 9, 40, 15], [d === 'RWD' ? 38 : 18, d === 'FWD' ? 38 : 18, -.2, 0, 5, 10, 10, 25, 1.6, 7, 0, 0], [30, 30, -1.2, -.8, 6.5, 27, 25, 15, 2.1, 11, 15, 20]][m]
+  const delta = (w - 50) * .25, F = reb + delta * .3, R = reb - delta * .3
+  const spring = (x) => (((kg * x) / 200) * (2 * Math.PI * hz) ** 2 / 1000) * (imp ? 5.71015 : u === 2 ? 1 : 1 / 9.80665)
+  const set = { 0: pf, 1: pr, 13: cf, 14: cr, 15: 0, 16: 0, 17: caster, 18: a + delta, 19: b - delta, 20: spring(w), 21: spring(100 - w), 24: F, 25: R, 26: F * .6, 27: R * .6, 30: 50, 31: 100, 32: [25, 40, 15, 85, 25][m], 33: 10, 34: [60, 70, 95, 95, 55][m], 35: m === 2 ? 65 : 20, 36: [68, 60, 85, 70, 65][m] }
+  for (const k in set) if (!fitted(+k)) delete set[k]; else set[k] = String(+(+set[k]).toFixed(1))
+  return { set, h, af, ar }
+}
+function drawStarter(store) {
+  const t = starterTune(), out = $('starterOut')
+  out.replaceChildren()
+  if (!t) return out.append(el('p', { style: 'margin-top:12px' }, 'Enter weight and front weight to see the setup.'))
+  const pairs = [['Tire pressure', 0, 1], ['Camber °', 13, 14], ['Toe °', 15, 16], ['Caster °', 17], ['Anti-roll bars', 18, 19], ['Springs', 20, 21], ['Rebound', 24, 25], ['Bump', 26, 27], ['Diff acceleration %', 32, 34], ['Diff deceleration %', 33, 35], ['Brake balance and pressure %', 30, 31], ['Rear power split %', null, 36]]
+  const cell = (i) => (i == null || t.set[i] == null ? '–' : i < 2 ? pressure(t.set[i]) : t.set[i])
+  const rows = [...pairs.filter((p) => p.slice(1).some((i) => i != null && t.set[i] != null)).map(([n, a, b]) => [n, cell(a), cell(b)]), ['Ride height, % of slider', t.h + '%', t.h + '%'], ['Downforce, % of slider', t.af + '%', t.ar + '%']]
+  out.append(el('table', { style: 'width:100%;border-collapse:collapse;margin:12px 0' }, el('tr', {}, el('th', {}, 'Setting'), el('th', {}, 'Front'), el('th', {}, 'Rear')), ...rows.map((r) => el('tr', {}, ...r.map((c) => el('td', {}, c))))),
+    el('div', { className: 'row' }, el('button', { type: 'button', className: 'main', onclick: async () => {
+      if (values.some((v) => v) && !(await ask('Replace your current numbers?', 'The starter tune overwrites matching settings in the sheet. Gears, ride height, downforce and locked settings stay as they are.', 'Use starter tune'))) return
+      for (const k in t.set) if (!locks[k]) values[k] = t.set[k]
+      edited(); $('starter').hidden = true; toast('Starter tune is in your sheet. Set the same numbers in FH6, then save.')
+    } }, 'Use this tune'), el('button', { type: 'button', className: 'quiet', onclick: () => storeStarter('version', rows) }, 'Save a copy to garage')), el('p', { style: 'margin-top:10px' }, 'Experimental starting point. Ride height and downforce are slider positions, so set those two by eye.'))
+  if (store) storeStarter('draft', rows)
+}
+function storeStarter(save, rows) {
+  send('build', { save, inputs: JSON.stringify({ model: car.name, drive: car.drive, ...startForm }), summary: startForm.mode.toUpperCase() + '  /  ' + car.drive + '  ·  ' + startForm.mass + '  ·  ' + startForm.front + '% FRONT\r\n' + rows.map((r) => r.join('\t')).join('\r\n') })
+}
+$('starter').onsubmit = (e) => e.preventDefault()
+$('openStarter').onclick = () => { $('starter').hidden = !$('starter').hidden; if (!$('starter').hidden) { buildStarter(); $('starter').scrollIntoView({ block: 'nearest' }) } }
+
+/* ---------- Tune: driver reports ---------- */
+// The order of problems and phases is saved in Handling.json. Add new ones at the end.
+const PROBLEMS = [
+  ['The back slides out', [['While accelerating out of a turn', 'Feed in throttle later and compare the same exit.'], ['In the middle of a turn', 'Hold a steady speed through the corner.'], ['When I lift off', 'Lift off smoothly before turning.'], ['When braking', 'Brake earlier with the steering straight. Check for rear locking before changing balance.']]],
+  ['The car runs wide', [['In the middle of a turn', 'Reduce entry speed and check whether you can hold your line.'], ['While accelerating', 'Try less throttle until the steering unwinds.'], ['When braking', 'Finish more of your braking before turning.']]],
+  ['The wheels spin', [['In a straight line', 'Compare three pulls in the same gear. Check whether both tires spin before changing gearing.'], ['Leaving a turn', 'Roll on power gradually. Wheelspin alone cannot identify the right differential setting.']]],
+  ['The wheels lock up', [['When braking', 'Brake progressively and check for locking again in the same braking zone.']]],
+  ['The car bottoms out', [['At the front', 'Check whether the front reaches full compression on a smooth road.'], ['At the rear', 'Check whether the rear reaches full compression on a smooth road.']]],
+  ['I hit the rev limiter too early', [['In one gear', 'Pick that gear in the ratio calculator and raise its speed slightly.'], ['In top gear', 'Pick final drive in the ratio calculator and raise the speed.']]],
+  ['Acceleration feels slow', [['After a shift', 'Compare the gap between the two gear ratios. A shorter next gear keeps RPM higher.'], ['Through every gear', 'A higher final drive adds wheel torque but lowers speed at redline.']]],
+]
+function reportField(r) {
+  if (r.problem === 0) return r.phase === 0 && car.drive !== 'FWD' ? 34 : r.phase === 3 ? null : 19
+  if (r.problem === 1) return r.phase === 1 && car.drive !== 'RWD' ? 32 : r.phase === 2 ? null : 18
+  return r.problem === 2 ? null : r.problem === 3 ? 31 : r.problem === 4 ? 22 + r.phase : 2
+}
+const reportText = (r) => PROBLEMS[r.problem][0] + ' • ' + PROBLEMS[r.problem][1][r.phase][0]
+$('problem').append(...PROBLEMS.map((p, i) => new Option(p[0], i)))
+$('problem').onchange = () => $('phase').replaceChildren(...PROBLEMS[+$('problem').value][1].map((p, i) => new Option(p[0], i)))
+$('problem').onchange()
+const storeReports = () => { send('reports', { items: JSON.stringify(reports.map((r) => ({ problem: r.problem, phase: r.phase, text: reportText(r), note: r.note || '' }))) }); drawReports(); drawTest() }
+$('openReport').onclick = () => { $('report').hidden = !$('report').hidden; drawReports() }
+$('addReport').onclick = () => {
+  const r = { problem: +$('problem').value, phase: +$('phase').value, note: $('reportNote').value.trim() }
+  reports = [r, ...reports.filter((x) => x.problem !== r.problem || x.phase !== r.phase)].slice(0, 16)
+  $('reportNote').value = ''
+  storeReports()
+}
+// A careful first value to try for a report, or the reason there is none.
+function trial(r, k) {
+  const old = num(values[k])
+  if (locks[k]) return { text: label(k) + ' is locked, so no change is suggested.' }
+  if (drift && ![22, 23, 31].includes(k)) return { text: 'Drift practice is on, so no road grip change is suggested.' }
+  if (!Number.isFinite(old)) return { text: 'Enter your current ' + label(k).toLowerCase() + ' to see a value to try.' }
+  if (k === 22 || k === 23) return +inc > 0 ? { to: old + 2 * inc } : { text: 'Enter the ride height change per click to see a value to try.' }
+  const to = k < 20 ? Math.max(1, old - .5) : Math.max(0, old - 3)
+  return to < old ? { to } : { text: label(k) + ' is already at its lowest.' }
+}
+function drawReports() {
+  put($('openReport'), 'Report a handling problem' + (reports.length ? ' (' + reports.length + ')' : ''))
+  if ($('report').hidden || !car.id) return
+  $('reportList').replaceChildren(...reports.map((r) => {
+    const k = reportField(r), match = cards().find((c) => c.field === k), buttons = el('div', { className: 'row' })
+    const box = el('div', { className: 'report' }, el('h3', {}, reportText(r)), r.note && el('p', {}, r.note), el('p', {}, PROBLEMS[r.problem][1][r.phase][1]))
+    if (match) box.append(el('p', {}, 'Your test run agrees: ' + label(k).toLowerCase() + ' ' + match.from + ' to ' + match.to + '.'))
+    else if (k === 2) buttons.append(el('button', { onclick: () => { $('gearCalc').hidden = false; drawGearCalc(); $('gearCalc').scrollIntoView({ block: 'center' }) } }, 'Open ratio calculator'))
+    else if (k != null) {
+      const t = trial(r, k)
+      if (r.used) box.append(el('p', {}, 'Change is in your sheet. Test it before trying more.'))
+      else if (t.text) box.append(el('p', {}, t.text))
+      else { const to = String(+t.to.toFixed(4)); buttons.append(el('button', { onclick: () => { values[k] = to; r.used = true; edited(); jump(k) } }, 'Try ' + label(k).toLowerCase() + ' ' + to)) }
+    }
+    buttons.append(el('button', { className: 'quiet', onclick: () => { reports = reports.filter((x) => x !== r); storeReports() } }, 'Solved, remove'))
+    box.append(buttons)
+    return box
+  }))
+}
+
+/* ---------- Tune: the test ---------- */
+const NEED = 600
+let chosen = new Set(), testSignature = '', notesOpen = false
+// Suggestions with a real value, those matching a driver report first.
+function cards() {
+  const all = (run.review ? run.review.cards : run.proposal.cards) || [], hit = (c) => +reports.some((r) => reportField(r) === c.field)
+  return all.filter((c) => c.to && String(c.to) !== String(c.from)).sort((a, b) => hit(b) - hit(a))
+}
+function plain(c) {
+  const n = c.title.toLowerCase()
+  if (c.field >= 3 && c.field <= 12) return c.title
+  if (n.includes('wheelspin') || n.includes('slip on power')) return (c.field === 32 ? 'Front' : 'Rear') + ' tires spin when you accelerate'
+  if (n.includes('lift oversteer')) return 'The rear steps out when you lift off'
+  if (n.includes('oversteer')) return n.includes('power') ? 'The rear slides as you accelerate out of turns' : 'The rear slides in corners'
+  if (n.includes('understeer')) return n.includes('brake') ? 'The car runs wide while braking' : 'The car runs wide in turns'
+  if (c.field === 22 || c.field === 23) return (c.field === 22 ? 'Front' : 'Rear') + ' suspension nearly bottoms out'
+  return c.field === 31 ? 'A wheel may be locking under braking' : c.title
+}
+function drawTest() {
+  const saved = (car.values || []).some((v) => v != null), ready = saved && run.frames >= NEED, review = run.review, list = cards()
+  $('tuneCount').hidden = !(review && list.length)
+  put($('tuneCount'), String(list.length))
+  const step = review ? 2 : saved ? 1 : 0, box = $('test')
+  // Rebuild only when something other than the counter changed, so clicks never get lost.
+  const signature = JSON.stringify([car.id, step, ready, run.finished, review?.source, review?.cards, list, run.comparison, run.proposal.notes, reports.length])
+  if (signature === testSignature) {
+    if ($('testBar')) { $('testBar').style.transform = `scaleX(${clamp(run.frames / NEED)})`; put($('testCount'), progressText()) }
+    return
+  }
+  testSignature = signature
+  chosen = new Set(review?.chosen || [])
+  box.replaceChildren(el('ul', { className: 'steps' }, ...['Enter', 'Drive', 'Change'].map((s, i) => el('li', { className: i < step ? 'done' : i === step ? 'on' : '' }, s))))
+  if (run.comparison.length) box.append(el('div', { className: 'fix' }, el('h3', {}, 'Compared with your last test'), ...run.comparison.map((t) => el('p', {}, t))))
+  if (step === 0) box.append(el('h2', {}, 'Enter your setup'), el('p', {}, 'Copy the numbers from Custom Tuning in FH6 into the sheet. Leave parts you do not have empty. Then save to start the test.'))
+  if (step === 1) {
+    box.append(el('h2', {}, ready ? 'Ready when you are' : 'Drive to test this setup'), el('p', {}, ready ? 'Finish the test once you have repeated the same corners and exits.' : 'Stay above 35 km/h. Include braking, corners and hard exits.'),
+      el('div', { className: 'meter' }, el('i', { id: 'testBar', style: `transform:scaleX(${clamp(run.frames / NEED)})` })), el('p', { id: 'testCount' }, progressText()), el('button', { className: 'main', disabled: !ready, onclick: () => send('finish') }, 'Finish test'))
+    if (list.length) box.append(el('p', {}, 'So far ' + (list.length === 1 ? 'one change' : list.length + ' changes') + ' to try. Finish the test to confirm.'))
+  }
+  if (step === 2) box.append(el('h2', {}, !list.length ? 'Keep this setup' : list.length === 1 ? 'Try this change' : 'Try one of these ' + list.length + ' changes'), el('p', {}, list.length ? 'Change it in FH6, tick it here, then save and drive the same route.' : 'Nothing points to a clear change. Still not happy? Report the problem, then repeat that corner twice.'))
+  if (step && (review || ready)) list.forEach((c) => box.append(fixCard(c, !!review)))
+  if (review && list.length) box.append(el('button', { className: 'main', id: 'apply', onclick: applyChecks }))
+  if (review) box.append(el('button', { className: 'quiet', onclick: () => send('skip') }, 'Change nothing and test again'))
+  const notes = observations(review)
+  if (step && (review || ready) && notes.length) {
+    const d = el('details', { open: notesOpen }, el('summary', {}, 'What the test saw'), ...notes.map((n) => el('p', {}, n)))
+    d.ontoggle = () => (notesOpen = d.open)
+    box.append(d)
+  }
+  drawApply()
+}
+const progressText = () => (run.frames >= NEED ? run.frames + ' readings collected' : run.frames + ' of ' + NEED + ' readings')
+function drawApply() {
+  if (!$('apply')) return
+  $('apply').disabled = !chosen.size
+  put($('apply'), chosen.size ? 'Save ' + chosen.size + (chosen.size === 1 ? ' change' : ' changes') + ' and test again' : 'Tick what you changed in FH6')
+}
+async function applyChecks() {
+  if (dirty && !(await ask('Your sheet has other edits', 'Only the ticked changes are saved. The other edits are dropped.', 'Save ticked changes'))) return
+  send('apply', { ids: JSON.stringify([...chosen]) })
+}
+function fixCard(c, review) {
+  const isGear = c.field >= 3 && c.field <= 12
+  const box = el('div', { className: 'fix' }, el('button', { className: 'link', style: 'justify-self:start', onclick: () => jump(c.field), title: 'Show in the sheet' }, label(c.field)), el('div', { className: 'num' }, String(c.from), el('span', {}, 'to'), String(c.to)), el('p', {}, plain(c) + '. ' + c.reason))
+  if (isGear) box.append(el('p', {}, 'Limited evidence, treat this as an experiment.'))
+  if (review) {
+    const tick = el('input', { type: 'checkbox', checked: chosen.has(c.field) })
+    tick.onchange = () => { tick.checked ? chosen.add(c.field) : chosen.delete(c.field); drawApply(); send('check', { ids: JSON.stringify([...chosen]) }) }
+    box.append(el('label', {}, tick, 'I changed this in FH6'))
+  }
+  return box
+}
+function observations(review) {
+  const all = (review ? review.cards : run.proposal.cards) || [], out = all.filter((c) => c.to).map((c) => label(c.field) + ': ' + c.why)
+  if (all.some((c) => c.field <= 1)) out.push('Tire slip or heat was high. That does not show whether pressure should go up or down.')
+  for (const c of all) if (!c.to && c.field > 1) out.push(label(c.field) + ': ' + (c.from === '—' ? 'enter your current value before testing.' : c.field === 22 || c.field === 23 ? 'enter the ride height change per click, then test again.' : 'already at its limit.'))
+  if (!review || run.finished) out.push(...(run.proposal.notes || []))
+  return out
+}
+
+/* ---------- Track ---------- */
+// A point is [x, y, z, speed, distance, throttle, brake, gear, gap, flags, issue, 4 slip, 4 travel, 4 temperature].
+const X = 0, Y = 1, Z = 2, SPEED = 3, DIST = 4, GAS = 5, BRAKE = 6, GEAR = 7, GAP = 8, ISSUE = 10, WHEEL = 11
+let route = { label: '', saved: false, pts: [], bends: [], markers: [] }, bounds = null, focus = -1, hover = -1
+let view = { zoom: 1, x: 0, y: 0 }, events = []
+const KINDS = [['Running wide', 'watch', /understeer/], ['Rear sliding', 'hot', /oversteer/], ['Slide or wheelspin', 'slide', /wheelspin|slide|Grip loss|drift/], ['Brake, heat or travel', 'other', /lock|Hot|compression|suspension/]]
+const issueColour = (s) => (s ? C[(KINDS.find((k) => k[2].test(s)) || KINDS[2])[1]] : C.dim)
+function addRoute(m) {
+  if (m.reset) { route = { label: m.label, saved: m.saved, pts: [], bends: [], markers: [] }; bounds = null; focus = hover = -1; view = { zoom: 1, x: 0, y: 0 } }
+  for (const p of m.pts) {
+    route.pts.push(p)
+    if (!bounds) bounds = { x0: p[X], x1: p[X], z0: p[Z], z1: p[Z], h0: p[Y], h1: p[Y], v: 50 }
+    bounds.x0 = Math.min(bounds.x0, p[X]); bounds.x1 = Math.max(bounds.x1, p[X]); bounds.z0 = Math.min(bounds.z0, p[Z]); bounds.z1 = Math.max(bounds.z1, p[Z]); bounds.h0 = Math.min(bounds.h0, p[Y]); bounds.h1 = Math.max(bounds.h1, p[Y]); bounds.v = Math.max(bounds.v, p[SPEED])
+  }
+  route.bends = m.bends
+  route.markers = m.markers
+  drawTrack()
+}
+const place = (i) => { for (let k = route.bends.length - 1; k >= 0; k--) { const b = route.bends[k]; if (i >= b[0] && i <= b[1]) return 'Turn ' + (k + 1); if (i > b[1]) break } return 'Straight' }
+let trackQueued = false
+function drawTrack() {
+  if (trackQueued || $('track').hidden) return
+  trackQueued = true
+  requestAnimationFrame(() => { trackQueued = false; drawMap(); drawProfile(); drawPoint() })
+}
+function projection(w, h) {
+  const b = bounds, scale = Math.min((w - 90) / Math.max(60, b.x1 - b.x0), (h - 110) / Math.max(60, b.z1 - b.z0)) * view.zoom
+  const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2
+  return (p) => [w / 2 + view.x + (p[X] - cx) * scale, h / 2 - 8 + view.y - (p[Z] - cz) * scale]
+}
+function pointColour(p) {
+  if (prefs.colour === 'issue') return issueColour(p[ISSUE])
+  if (prefs.colour === 'pedals') return p[BRAKE] > 5 ? C.hot : p[GAS] > 5 ? C.good : C.dim
+  const t = p[SPEED] / bounds.v
+  return t > .8 ? C.hot : t > .6 ? C.watch : t > .4 ? C.good : t > .2 ? C.slide : C.cold
+}
+function dot(g, x, y, r, fill, ring) { g.beginPath(); g.arc(x, y, r, 0, 7); if (fill) { g.fillStyle = fill; g.fill() } if (ring) { g.strokeStyle = ring; g.lineWidth = 2.5; g.stroke() } }
+function drawMap() {
+  const [g, w, h] = canvas($('map')), pts = route.pts, key = $('mapKey')
+  $('mapEmpty').hidden = pts.length > 0
+  $('liveRoute').hidden = !route.saved
+  put($('routeText'), pts.length ? (route.saved ? route.label : 'Current run') + ', ' + (pts.at(-1)[DIST] / 1000).toFixed(2) + ' km, ' + route.bends.length + ' turns, ' + route.markers.length + ' marks' : '')
+  const keys = !pts.length ? [] : prefs.colour === 'issue' ? KINDS.map((k) => [k[0], k[1]]) : prefs.colour === 'pedals' ? [['Throttle', 'good'], ['Brake', 'hot'], ['Coasting', 'dim']] : [['cold', .2], ['slide', .4], ['good', .6], ['watch', .8], ['hot', 1]].map(([c, t], i) => [(i === 4 ? 'over ' + speedText(bounds.v * .8) : 'to ' + speedText(bounds.v * t)), c])
+  const text = JSON.stringify(keys)
+  if (key.dataset.k !== text) { key.dataset.k = text; key.replaceChildren(...keys.map(([t, c]) => { const s = el('span', {}, t); s.style.setProperty('--c', C[c]); return s })) }
+  if (!pts.length) return
+  const at = projection(w, h)
+  g.lineCap = g.lineJoin = 'round'
+  // Two passes: a dark edge, then the coloured line. Points closer than a pixel are merged.
+  for (let pass = 0; pass < 2; pass++) {
+    g.lineWidth = pass ? 5 : 10
+    let [px, py] = at(pts[0]), colour = pass ? pointColour(pts[0]) : C.road
+    g.strokeStyle = colour; g.beginPath(); g.moveTo(px, py)
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i], [x, y] = at(p), c = pass ? pointColour(p) : C.road
+      if (!p[GAP] && c === colour && Math.abs(x - px) + Math.abs(y - py) < 1.5) continue
+      if (c !== colour) { g.stroke(); colour = g.strokeStyle = c; g.beginPath(); g.moveTo(px, py); colour = c }
+      p[GAP] ? g.moveTo(x, y) : g.lineTo(x, y)
+      px = x; py = y
+    }
+    g.stroke()
+  }
+  if (prefs.colour === 'issue') for (const i of route.markers) { const [x, y] = at(pts[i]); dot(g, x, y, 7, issueColour(pts[i][ISSUE]), C.road) }
+  const used = []
+  g.textBaseline = 'middle'
+  route.bends.forEach((b, i) => {
+    const [x, y] = at(pts[Math.min(b[2], pts.length - 1)]), t = String(i + 1), tw = g.measureText(t).width + 12, box = [x - tw / 2, y - 34, tw, 21]
+    if (used.some((u) => u[0] < box[0] + box[2] + 2 && box[0] < u[0] + u[2] + 2 && u[1] < box[1] + 23 && box[1] < u[1] + 23)) return
+    used.push(box)
+    g.fillStyle = C.paint; g.beginPath(); g.roundRect(...box, 3); g.fill(); g.fillStyle = C.road; g.fillText(t, box[0] + 6, box[1] + 11.5)
+  })
+  const [sx, sy] = at(pts[0])
+  g.fillStyle = C.paint; g.fillText('Start', sx + 11, sy); dot(g, sx, sy, 5, C.paint, C.road)
+  if (!route.saved) { const [x, y] = at(pts.at(-1)); dot(g, x, y, 9, C.paint, C.road) }
+  for (const i of [hover, focus]) if (i >= 0 && i < pts.length) { const [x, y] = at(pts[i]); dot(g, x, y, 13, null, C.paint) }
+}
+function drawProfile() {
+  const [g, w, h] = canvas($('profile')), pts = route.pts
+  if (pts.length < 2) return
+  const total = Math.max(1, pts.at(-1)[DIST]), x = (p) => 10 + (p[DIST] / total) * (w - 20), step = Math.max(1, Math.floor(pts.length / (w * 2))), top = 30, rise = Math.max(1, bounds.h1 - bounds.h0)
+  g.fillStyle = C.raised; g.beginPath(); g.moveTo(10, h)
+  for (let i = 0; i < pts.length; i += step) g.lineTo(x(pts[i]), h - 6 - ((pts[i][Y] - bounds.h0) / rise) * (h - top - 20))
+  g.lineTo(x(pts.at(-1)), h); g.fill()
+  g.strokeStyle = C.paint; g.lineWidth = 2; g.beginPath()
+  for (let i = 0; i < pts.length; i += step) { const y = h - 4 - (pts[i][SPEED] / bounds.v) * (h - top - 4); pts[i][GAP] ? g.moveTo(x(pts[i]), y) : g.lineTo(x(pts[i]), y) }
+  g.stroke()
+  for (const i of route.markers) { g.fillStyle = issueColour(pts[i][ISSUE]); g.fillRect(x(pts[i]) - 1.5, h - 9, 3, 9) }
+  g.textBaseline = 'top'; g.fillStyle = C.paint; g.fillText('Speed, up to ' + speedText(bounds.v) + (kmh() ? ' km/h' : ' mph'), 12, 8)
+  g.fillStyle = C.dim; const t = 'Hills, ' + Math.round(bounds.h1 - bounds.h0) + ' m'; g.fillText(t, w - g.measureText(t).width - 12, 8)
+  if (focus >= 0) { g.fillStyle = C.paint; g.fillRect(x(pts[focus]) - 1, top - 4, 2, h) }
+}
+const pointCells = {}
+function drawPoint() {
+  const box = $('point'), i = focus >= 0 ? focus : route.pts.length - 1, p = route.pts[i]
+  if (!pointCells.title) {
+    const c = pointCells
+    c.title = el('h2'); c.issue = el('p'); c.speed = el('h2'); c.pedals = el('p')
+    c.wheels = ['FL', 'FR', 'RL', 'RR'].map((n) => ({ n, c: [el('td'), el('td'), el('td')] }))
+    c.latest = el('button', { className: 'quiet', onclick: () => focusPoint(-1) }, 'Latest')
+    c.body = el('div', { className: 'side', style: 'position:static' }, el('div', {}, c.title, c.issue), el('div', {}, c.speed, c.pedals), el('table', {}, el('tr', {}, ...['Wheel', 'Slip', 'Travel', 'Temp'].map((t) => el('th', {}, t))), ...c.wheels.map((r) => el('tr', {}, el('td', {}, r.n), ...r.c))))
+    c.prev = el('button', { onclick: () => stepMark(-1) }, 'Previous mark'); c.next = el('button', { onclick: () => stepMark(1) }, 'Next mark')
+    c.empty = el('p', {}, 'Point details show up here once there is a route.')
+    box.append(c.empty, c.body, el('div', { className: 'row' }, c.prev, c.next, c.latest))
+  }
+  const c = pointCells
+  c.empty.hidden = !!p; c.body.hidden = !p
+  c.prev.disabled = c.next.disabled = !route.markers.length; c.latest.hidden = focus < 0
+  if (!p) return
+  put(c.title, place(i) + ', ' + (p[DIST] / 1000).toFixed(2) + ' km')
+  put(c.issue, p[ISSUE] || (p[SPEED] < 35 ? 'Too slow for the grip test' : 'No problem marked here')); c.issue.style.color = p[ISSUE] ? issueColour(p[ISSUE]) : ''
+  put(c.speed, speedText(p[SPEED]) + (kmh() ? ' km/h' : ' mph') + ' in gear ' + p[GEAR]); put(c.pedals, 'Throttle ' + p[GAS] + '%, brake ' + p[BRAKE] + '%')
+  c.wheels.forEach((r, k) => { const s = p[WHEEL + k], t = p[WHEEL + 4 + k], d = p[WHEEL + 8 + k]; put(r.c[0], s.toFixed(2), level(s, .8, 1.1)); put(r.c[1], t.toFixed(0) + '%', level(t, 90, 98.5)); put(r.c[2], d.toFixed(0) + ' °C', heat(d)) })
+}
+function focusPoint(i, centre) {
+  focus = i
+  if (centre && i >= 0 && view.zoom > 1) { const m = $('map'), [x, y] = projection(m.clientWidth, m.clientHeight)(route.pts[i]); view.x += m.clientWidth / 2 - x; view.y += m.clientHeight / 2 - y }
+  $('events').querySelectorAll('.event').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.p === i && i >= 0))
+  drawTrack()
+}
+function stepMark(dir) {
+  const m = route.markers
+  if (!m.length) return
+  let k = dir > 0 ? m.findIndex((i) => i > focus) : m.findLastIndex((i) => i < (focus < 0 ? Infinity : focus))
+  if (k < 0) k = dir > 0 ? 0 : m.length - 1
+  focusPoint(m[k], true)
+}
+function nearest(x, y) {
+  const m = $('map'), at = projection(m.clientWidth, m.clientHeight)
+  const search = (list, limit) => { let best = -1; for (const i of list) { const [a, b] = at(route.pts[i]), d = (a - x) ** 2 + (b - y) ** 2; if (d <= limit) { limit = d; best = i } } return best }
+  const mark = prefs.colour === 'issue' ? search(route.markers, 200) : -1
+  return mark >= 0 ? mark : search(route.pts.keys(), 900)
+}
+function zoomAt(f, x, y) {
+  const m = $('map'), cx = m.clientWidth / 2, cy = m.clientHeight / 2 - 8, next = clamp(view.zoom * f, 1, 60)
+  view.x = x - cx - ((x - cx - view.x) * next) / view.zoom; view.y = y - cy - ((y - cy - view.y) * next) / view.zoom; view.zoom = next
+  if (next === 1) view.x = view.y = 0
+  drawTrack()
+}
+{
+  const m = $('map'), down = new Map()
+  let moved = 0, pinch = 0
+  const pos = (e) => [e.offsetX, e.offsetY]
+  m.onwheel = (e) => { e.preventDefault(); if (bounds) zoomAt(e.deltaY < 0 ? 1.25 : .8, ...pos(e)) }
+  m.onpointerdown = (e) => { m.setPointerCapture(e.pointerId); down.set(e.pointerId, pos(e)); if (down.size === 1) moved = 0; pinch = 0 }
+  m.onpointermove = (e) => {
+    if (!bounds) return
+    const p = pos(e), old = down.get(e.pointerId)
+    if (!old) { const n = nearest(...p); if (n !== hover) { hover = n; drawTrack() } return }
+    down.set(e.pointerId, p)
+    if (down.size === 2) { const [a, b] = [...down.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoomAt(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d; moved = 99; return }
+    moved += Math.abs(p[0] - old[0]) + Math.abs(p[1] - old[1])
+    if (moved > 5) { view.x += p[0] - old[0]; view.y += p[1] - old[1]; drawTrack() }
+  }
+  m.onpointerup = (e) => { down.delete(e.pointerId); pinch = 0; if (moved <= 5 && bounds && !down.size) { const n = nearest(...pos(e)); if (n >= 0) focusPoint(n) } }
+  m.onpointercancel = (e) => down.delete(e.pointerId)
+  m.onpointerleave = () => { hover = -1; drawTrack() }
+  const scrub = (e) => { if (!route.pts.length) return; const p = $('profile'), d = clamp((e.offsetX - 10) / (p.clientWidth - 20)) * route.pts.at(-1)[DIST], i = route.pts.findIndex((q) => q[DIST] >= d); if (i >= 0) focusPoint(i, true) }
+  $('profile').onpointerdown = (e) => { $('profile').setPointerCapture(e.pointerId); scrub(e) }
+  $('profile').onpointermove = (e) => e.buttons && scrub(e)
+  $('zoomIn').onclick = () => bounds && zoomAt(1.5, m.clientWidth / 2, m.clientHeight / 2)
+  $('zoomOut').onclick = () => bounds && zoomAt(1 / 1.5, m.clientWidth / 2, m.clientHeight / 2)
+  $('fit').onclick = () => { view = { zoom: 1, x: 0, y: 0 }; drawTrack() }
+  new ResizeObserver(() => { drawTrack(); paint() }).observe(document.querySelector('main'))
+}
+$('openTrack').onclick = () => show('garage')
+$('liveRoute').onclick = () => send('currentTrack')
+const drawColour = segment('colour', 'colour', drawTrack)
+
+function drawEvents() {
+  const box = $('events')
+  if (prefs.events === 'moments') {
+    const list = events.filter((e) => !e.pattern)
+    box.replaceChildren(...(list.length ? list.map((e) => {
+      const b = el('button', { className: 'event', onclick: () => { if (route.saved) { pendingFocus = e.point; send('currentTrack') } else if (e.point < route.pts.length) focusPoint(e.point, true) } }, el('b', {}, e.title), el('small', {}, e.hour + ', ' + e.context), el('small', {}, e.detail))
+      b.dataset.p = e.point; b.style.setProperty('--c', issueColour(e.key)); b.setAttribute('aria-pressed', e.point === focus && focus >= 0)
+      return b
+    }) : [el('p', { style: 'padding-top:8px' }, 'No slides or lock-ups yet. They are listed here as they happen, above 35 km/h.')]))
+    return
+  }
+  const scroll = box.scrollTop
+  box.replaceChildren(...run.stats.map((s) => {
+    const share = s.total ? (100 * s.hits) / s.total : 0, lean = Math.max(0, share - (s.rival && s.total ? (100 * s.rival) / s.total : 0)), enough = run.frames >= NEED && s.total >= s.min, cls = !enough ? '' : lean > s.limit ? 'hot' : lean > s.limit * .7 ? 'watch' : 'good', scale = s.limit * 2.5
+    return el('div', { className: 'rate' }, el('div', { className: 'row' }, el('b', {}, s.name), el('b', { className: cls }, s.total ? share.toFixed(1) + '%' : '–')), el('div', { className: 'meter', title: 'The line marks the warning level' }, el('i', { style: `transform:scaleX(${clamp(lean / scale)});background:${cls ? C[cls] : C.dim}` }), el('u', { style: 'left:40%' })), el('p', {}, enough ? s.hits + ' of ' + s.total + ' readings' : 'Needs more driving, ' + s.total + ' of ' + s.min + ' readings'))
+  }), ...run.patterns.map((p) => { const b = el('div', { className: 'event' }, el('b', {}, p.title), el('small', {}, p.context), el('small', {}, p.detail)); b.style.setProperty('--c', C.watch); return b }),
+  ...events.filter((e) => e.pattern && e.cleared).slice(0, 10).map((e) => { const b = el('div', { className: 'event' }, el('b', {}, e.title), el('small', {}, e.hour + ', less frequent now, ' + e.context)); b.style.setProperty('--c', C.good); return b }),
+  el('p', { style: 'padding-top:10px' }, 'These rates cover the whole run. Curbs, weather and drifting raise them too, so compare runs on the same road.'))
+  box.scrollTop = scroll
+}
+let pendingFocus = -1
+const drawEventTabs = segment('eventTabs', 'events', drawEvents)
+
+/* ---------- Garage ---------- */
+let garage = { cars: [], car: '', files: [], file: '', text: '', changed: false }
+const KIND = { Settings: 'Saved setup', Tune: 'Notes', Test: 'Test result', Log: 'Driving log', Plan: 'Suggestion', AutoTune: 'Proposed setup', Checklist: 'Changes made', Build: 'Starter tune', Calculator: 'Starter tune draft', Handling: 'Handling reports', Screen: 'Screenshot', Route: 'Route' }
+const keepEdits = async () => !garage.changed || (await ask('Leave without saving?', 'Your edits to these notes are lost.', 'Leave'))
+function drawGarage() {
+  $('cars').replaceChildren(el('h2', { style: 'margin-bottom:10px' }, 'Cars'), ...(garage.cars.length ? garage.cars.map((c) => { const b = el('button', { className: 'pick', onclick: async () => { if (await keepEdits()) openCar(c.id) } }, c.name, el('small', {}, c.detail + (c.id === car.id ? ', current' : ''))); b.setAttribute('aria-pressed', c.id === garage.car); return b }) : [el('p', {}, 'No cars yet. Turn on Data Out in FH6 (address 127.0.0.1, port 5300, Car Dash) and drive.')]))
+  const files = $('files'), scroll = files.scrollTop
+  files.replaceChildren()
+  if (garage.car) {
+    const mine = garage.car === car.id
+    files.append(el('div', { className: 'row', style: 'margin-bottom:12px' }, !mine && el('button', { className: 'main', onclick: () => send('load', { folder: garage.car }) }, 'Tune this car'), el('button', { className: 'quiet', onclick: () => send('attach', { folder: garage.car }) }, 'Add screenshot'), el('button', { className: 'quiet', onclick: () => send('openFolder', { folder: garage.car }) }, 'Open folder')),
+      ...garage.files.map((f) => { const b = el('button', { className: 'pick', onclick: async () => { if (await keepEdits()) openFile(f) } }, KIND[f.kind] || f.kind, el('small', {}, f.when)); b.setAttribute('aria-pressed', f.name === garage.file); return b }))
+  }
+  files.scrollTop = scroll
+}
+function openCar(id) { Object.assign(garage, { car: id, files: [], file: '', text: '', changed: false }); send('files', { folder: id }); drawGarage(); drawViewer() }
+function openFile(f) { Object.assign(garage, { file: f.name, kind: f.kind, when: f.when, text: null, changed: false }); if (!['Route', 'Screen'].includes(f.kind)) send('read', { folder: garage.car, file: f.name }); drawGarage(); drawViewer() }
+function drawViewer() {
+  const box = $('viewer'), at = { folder: garage.car, file: garage.file }
+  box.replaceChildren()
+  if (!garage.file) return box.append(el('h2', {}, garage.car ? 'Choose a file' : 'Choose a car'), el('p', {}, 'Setups, test results, routes, notes and screenshots for each car are kept on this PC.'))
+  box.append(el('h2', {}, KIND[garage.kind] || garage.kind), el('p', {}, garage.when))
+  if (garage.kind === 'Route') return box.append(el('p', {}, 'The map, speed trace and every marked moment of this run.'), el('div', {}, el('button', { className: 'main', onclick: () => { send('track', at); show('track') } }, 'Show on map')))
+  if (garage.kind === 'Screen') return box.append(el('div', {}, el('button', { className: 'main', onclick: () => send('openFile', at) }, 'Open screenshot')))
+  const text = el('textarea', { value: garage.text ?? 'Opening…', readOnly: garage.kind !== 'Tune' || garage.text == null, spellcheck: false })
+  text.setAttribute('aria-label', garage.file)
+  const save = el('button', { className: 'main', disabled: true, onclick: () => send('write', { folder: garage.car, text: text.value }) }, 'Save as new version')
+  text.oninput = () => { garage.changed = true; garage.text = text.value; save.disabled = false }
+  box.append(text)
+  if (garage.kind === 'Tune') box.append(el('div', {}, save))
+  if (garage.kind === 'Settings' && car.id) box.append(el('div', { className: 'row' }, el('button', { className: 'main', onclick: () => useSettings(garage.text) }, 'Copy into my sheet')), el('p', {}, 'Fills the sheet for ' + car.name + '. Useful after an upgrade, because a new PI starts a new garage entry.'))
+}
+async function useSettings(text) {
+  if (!text || (dirty && !(await ask('Replace your unsaved edits?', 'The sheet is filled with this saved setup.', 'Replace')))) return
+  const found = new Map(text.split(/\r?\n/).map((l) => l.split('=')).filter((p) => p.length === 2))
+  values = car.keys.map((k) => found.get(k) || null)
+  inc = found.get('Height step') || ''
+  const mask = found.get('Lock mask')
+  if (mask?.length === 37) locks = [...mask].map((c) => c === '1')
+  drift = found.get('Drift') === 'True'
+  edited(); show('tune'); toast('Setup copied into your sheet. Save it to start a test.')
+}
+
+/* ---------- Messages from the app ---------- */
+const receive = {
+  prefs(m) { Object.assign(prefs, JSON.parse(m.prefs || '{}')); for (const f of [drawDriveTabs, drawSpeedUnit, drawPressureUnit, drawColour, drawEventTabs]) f(); show(prefs.page, false) },
+  status(m) { put($('status'), m.problem || m.text, m.problem ? 'hot' : ''); $('pin').setAttribute('aria-pressed', m.top); put($('pin').lastChild, m.top ? 'Pinned' : 'On top') },
+  live(m) {
+    live = m
+    if (trace.length && m.ms < trace.at(-1).at) trace.length = 0
+    trace.push({ at: m.ms, gas: m.gas, brake: m.brake, steer: m.steer, gx: m.g[0], gz: m.g[2] })
+    while (trace.length && m.ms - trace[0].at > 10000) trace.shift()
+    paint()
+  },
+  // Sent for a new car, a new run and after saving.
+  car(m) {
+    const switched = m.id !== car.id
+    if (switched) { live = null; trace.length = 0; $('starter').hidden = $('report').hidden = true; Object.assign(startForm, { mode: 'Road', units: UNITS[0], mass: '', front: '' }); try { const s = JSON.parse(m.build || '{}'); for (const k in startForm) if (typeof s[k] === 'string') startForm[k] = s[k] } catch {} }
+    car = m
+    $('tuneEmpty').hidden = !!m.id; $('tuneBody').hidden = !m.id
+    put($('who').firstElementChild, m.id ? m.name : 'No car yet')
+    if (!m.id) return
+    let d = null
+    try { d = m.draft ? JSON.parse(m.draft) : null } catch {}
+    values = d ? JSON.parse(d.values) : m.values.slice(); inc = (d ? d.inc : m.increment) || ''
+    locks = (d && d.locks ? JSON.parse(d.locks) : m.locks).slice(); drift = d ? d.drift === 'true' : m.drift
+    dirty = !!d; reports = m.reports || []
+    buildSheet(); sync(); drawReports(); drawTest(); drawGarage(); paint()
+  },
+  run(m) {
+    const before = JSON.stringify(cards().map((c) => [c.field, c.to]))
+    run = m
+    put($('runText'), !car.id ? '' : m.finished ? 'Test finished' : m.frames + (m.frames < NEED ? ' of ' + NEED : '') + ' readings')
+    drawTest()
+    if (before !== JSON.stringify(cards().map((c) => [c.field, c.to]))) { sync(); drawReports() }
+    if (!$('track').hidden && prefs.events === 'run') drawEvents()
+  },
+  events(m) { events = m.list; drawEvents() },
+  route(m) { addRoute(m); if (!route.saved && pendingFocus >= 0 && pendingFocus < route.pts.length) { focusPoint(pendingFocus, true); pendingFocus = -1 } },
+  garage(m) { garage.cars = m.cars; if (!garage.car && m.cars.length) openCar(m.cars.some((c) => c.id === car.id) ? car.id : m.cars[0].id); else { drawGarage(); if (garage.car) send('files', { folder: garage.car }) } },
+  files(m) { if (m.folder !== garage.car) return; garage.files = m.files; drawGarage(); if (m.open) { const f = m.files.find((x) => x.name === m.open); if (f) openFile(f) } },
+  file(m) { if (m.folder === garage.car && m.file === garage.file) { garage.text = m.text; drawViewer() } },
+  say(m) { toast(m.text, m.bad) },
+  page(m) { show(m.page) },
+}
+$('tuneBody').hidden = true
+host.addEventListener('message', (e) => receive[e.data.t]?.(e.data))
+send('ready')
+</script>
+</body>
+</html>
