@@ -24,6 +24,12 @@ jobs:
       - name: Compile desktop application
         shell: cmd
         run: call build.cmd
+      - name: Check product details in the executable
+        shell: pwsh
+        run: |
+          $info = (Get-Item ApexLive.exe).VersionInfo
+          $info | Format-List ProductName,CompanyName,FileDescription,FileVersion
+          if ($info.ProductName -ne 'Apex Live' -or $info.CompanyName -ne 'SONICWAVE-NL' -or $info.FileDescription -ne 'Apex Live for FH6' -or $info.FileVersion -ne "1.0.$env:GITHUB_RUN_NUMBER.0") { throw 'Product details are missing from ApexLive.exe' }
       - name: Prepare development package
         shell: pwsh
         run: |
