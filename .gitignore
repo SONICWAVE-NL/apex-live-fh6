@@ -4,6 +4,7 @@
 *.dll
 *.zip
 packages/
+Version.cs
 bridge-check.html
 
 # Test output and local garage data
